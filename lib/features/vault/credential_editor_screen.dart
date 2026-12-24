@@ -1,0 +1,539 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../core/crypto/vault_crypto.dart';
+import '../../core/models/vault_models.dart';
+import '../../core/state/vault_controller.dart';
+import '../../core/theme/app_theme.dart';
+
+const _uuid = Uuid();
+
+class _EditableField {
+  final String id;
+  final TextEditingController labelCtrl;
+  final TextEditingController valueCtrl;
+  bool isSecret;
+  CredentialFieldType type;
+
+  _EditableField({
+    required this.id,
+    required String label,
+    required String value,
+    required this.isSecret,
+    required this.type,
+  })  : labelCtrl = TextEditingController(text: label),
+        valueCtrl = TextEditingController(text: value);
+
+  void dispose() {
+    labelCtrl.dispose();
+    valueCtrl.dispose();
+  }
+}
+
+class CredentialEditorScreen extends StatefulWidget {
+  final VaultController controller;
+  final CredentialEntry? existingEntry;
+  final String? initialCategoryId;
+
+  const CredentialEditorScreen({
+    super.key,
+    required this.controller,
+    this.existingEntry,
+    this.initialCategoryId,
+  });
+
+  @override
+  State<CredentialEditorScreen> createState() => _CredentialEditorScreenState();
+}
+
+class _CredentialEditorScreenState extends State<CredentialEditorScreen> {
+  late String _categoryId;
+  late TextEditingController _titleCtrl;
+  late TextEditingController _subtitleCtrl;
+  late TextEditingController _notesCtrl;
+  late bool _isFavorite;
+  final List<_EditableField> _fields = [];
+  bool _saving = false;
+
+  bool get _isEditing => widget.existingEntry != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existingEntry;
+    if (existing != null) {
+      _categoryId = existing.categoryId;
+      _titleCtrl = TextEditingController(text: existing.title);
+      _subtitleCtrl = TextEditingController(text: existing.subtitle);
+      _notesCtrl = TextEditingController(text: existing.notes);
+      _isFavorite = existing.isFavorite;
+      for (final f in existing.fields) {
+        _fields.add(_EditableField(
+          id: f.id,
+          label: f.label,
+          value: f.value,
+          isSecret: f.isSecret,
+          type: f.type,
+        ));
+      }
+    } else {
+      _categoryId = widget.initialCategoryId ?? VaultCategory.bankId;
+      _titleCtrl = TextEditingController();
+      _subtitleCtrl = TextEditingController();
+      _notesCtrl = TextEditingController();
+      _isFavorite = false;
+      _loadTemplateFields(_categoryId);
+    }
+  }
+
+  void _loadTemplateFields(String catId) {
+    for (final f in _fields) {
+      f.dispose();
+    }
+    _fields.clear();
+    for (final tmpl in CredentialField.templateForCategory(catId)) {
+      _fields.add(_EditableField(
+        id: tmpl.id,
+        label: tmpl.label,
+        value: tmpl.value,
+        isSecret: tmpl.isSecret,
+        type: tmpl.type,
+      ));
+    }
+  }
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _subtitleCtrl.dispose();
+    _notesCtrl.dispose();
+    for (final f in _fields) {
+      f.dispose();
+    }
+    super.dispose();
+  }
+
+  void _addCustomField() {
+    setState(() {
+      _fields.add(_EditableField(
+        id: _uuid.v4(),
+        label: '',
+        value: '',
+        isSecret: false,
+        type: CredentialFieldType.text,
+      ));
+    });
+  }
+
+  void _removeField(int index) {
+    setState(() {
+      _fields[index].dispose();
+      _fields.removeAt(index);
+    });
+  }
+
+  Future<void> _openPasswordGenerator(_EditableField target) async {
+    var length = 18;
+    var upper = true;
+    var lower = true;
+    var digits = true;
+    var symbols = true;
+    var generated = VaultCrypto.generatePassword(length: length);
+
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          title: const Text('Strong Password Generator'),
+          content: SizedBox(
+            width: 360,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Theme.of(ctx).colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: SelectableText(
+                    generated,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Text('Length: $length'),
+                    Expanded(
+                      child: Slider(
+                        min: 8,
+                        max: 32,
+                        divisions: 24,
+                        value: length.toDouble(),
+                        onChanged: (v) {
+                          setModalState(() {
+                            length = v.round();
+                            generated = VaultCrypto.generatePassword(
+                              length: length,
+                              uppercase: upper,
+                              lowercase: lower,
+                              digits: digits,
+                              symbols: symbols,
+                            );
+                          });
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                CheckboxListTile(
+                  dense: true,
+                  title: const Text('Uppercase (A–Z)'),
+                  value: upper,
+                  onChanged: (v) => setModalState(() {
+                    upper = v ?? true;
+                    generated = VaultCrypto.generatePassword(
+                      length: length,
+                      uppercase: upper,
+                      lowercase: lower,
+                      digits: digits,
+                      symbols: symbols,
+                    );
+                  }),
+                ),
+                CheckboxListTile(
+                  dense: true,
+                  title: const Text('Digits (0–9)'),
+                  value: digits,
+                  onChanged: (v) => setModalState(() {
+                    digits = v ?? true;
+                    generated = VaultCrypto.generatePassword(
+                      length: length,
+                      uppercase: upper,
+                      lowercase: lower,
+                      digits: digits,
+                      symbols: symbols,
+                    );
+                  }),
+                ),
+                CheckboxListTile(
+                  dense: true,
+                  title: const Text('Symbols (!@#\$%...)'),
+                  value: symbols,
+                  onChanged: (v) => setModalState(() {
+                    symbols = v ?? true;
+                    generated = VaultCrypto.generatePassword(
+                      length: length,
+                      uppercase: upper,
+                      lowercase: lower,
+                      digits: digits,
+                      symbols: symbols,
+                    );
+                  }),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton.icon(
+              onPressed: () => setModalState(() {
+                generated = VaultCrypto.generatePassword(
+                  length: length,
+                  uppercase: upper,
+                  lowercase: lower,
+                  digits: digits,
+                  symbols: symbols,
+                );
+              }),
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Regenerate'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, generated),
+              child: const Text('Use Password'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (picked != null) {
+      setState(() {
+        target.valueCtrl.text = picked;
+        target.isSecret = true;
+      });
+    }
+  }
+
+  Future<void> _save() async {
+    final title = _titleCtrl.text.trim();
+    if (title.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter a title for this entry.')),
+      );
+      return;
+    }
+
+    setState(() => _saving = true);
+    try {
+      final fields = _fields
+          .where((f) =>
+              f.labelCtrl.text.trim().isNotEmpty ||
+              f.valueCtrl.text.trim().isNotEmpty)
+          .map((f) => CredentialField(
+                id: f.id,
+                label: f.labelCtrl.text.trim().isEmpty
+                    ? 'Field'
+                    : f.labelCtrl.text.trim(),
+                value: f.valueCtrl.text.trim(),
+                isSecret: f.isSecret,
+                type: f.type,
+              ))
+          .toList();
+
+      final entry = _isEditing
+          ? widget.existingEntry!.copyWith(
+              categoryId: _categoryId,
+              title: title,
+              subtitle: _subtitleCtrl.text.trim(),
+              fields: fields,
+              notes: _notesCtrl.text.trim(),
+              isFavorite: _isFavorite,
+            )
+          : CredentialEntry.create(
+              categoryId: _categoryId,
+              title: title,
+              subtitle: _subtitleCtrl.text.trim(),
+              fields: fields,
+              notes: _notesCtrl.text.trim(),
+              isFavorite: _isFavorite,
+            );
+
+      await widget.controller.upsertEntry(entry);
+      if (mounted) Navigator.pop(context);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final categories = widget.controller.vault?.activeCategories ??
+        VaultCategory.builtInDefaults();
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_isEditing ? 'Edit Credential' : 'Add Credential'),
+        actions: [
+          IconButton(
+            tooltip: 'Favorite',
+            icon: Icon(
+              _isFavorite ? Icons.star_rounded : Icons.star_outline_rounded,
+              color: _isFavorite ? Colors.amber : null,
+            ),
+            onPressed: () => setState(() => _isFavorite = !_isFavorite),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: FilledButton.icon(
+              onPressed: _saving ? null : _save,
+              icon: _saving
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.save_rounded, size: 18),
+              label: const Text('Save'),
+            ),
+          ),
+        ],
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 740),
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      DropdownButtonFormField<String>(
+                        initialValue: categories.any((c) => c.id == _categoryId)
+                            ? _categoryId
+                            : categories.first.id,
+                        decoration: const InputDecoration(
+                          labelText: 'Category',
+                          prefixIcon: Icon(Icons.category_rounded),
+                        ),
+                        items: categories.map((c) {
+                          return DropdownMenuItem(
+                            value: c.id,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  AppTheme.categoryIcon(c.iconKey),
+                                  size: 18,
+                                  color: Color(c.colorValue),
+                                ),
+                                const SizedBox(width: 10),
+                                Text(c.name),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                        onChanged: (val) {
+                          if (val == null) return;
+                          setState(() {
+                            _categoryId = val;
+                            // If creating new & no field values typed yet, swap template
+                            final hasValues = _fields.any(
+                                (f) => f.valueCtrl.text.trim().isNotEmpty);
+                            if (!_isEditing && !hasValues) {
+                              _loadTemplateFields(val);
+                            }
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: _titleCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Title *',
+                          hintText: 'e.g., Chase Bank, Personal Gmail, Wi-Fi Router',
+                          prefixIcon: Icon(Icons.title_rounded),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: _subtitleCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Subtitle / Tag (optional)',
+                          hintText: 'e.g., Savings Account, Work Email',
+                          prefixIcon: Icon(Icons.label_outline_rounded),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Credential Fields',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: _addCustomField,
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Add Field'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              for (var i = 0; i < _fields.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _fields[i].labelCtrl,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Field Label',
+                                    isDense: true,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Tooltip(
+                                message: 'Mask as Secret',
+                                child: FilterChip(
+                                  label: const Text('Secret'),
+                                  selected: _fields[i].isSecret,
+                                  onSelected: (v) => setState(
+                                      () => _fields[i].isSecret = v),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Remove field',
+                                icon: const Icon(Icons.close_rounded, size: 20),
+                                onPressed: () => _removeField(i),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _fields[i].valueCtrl,
+                                  maxLines:
+                                      _fields[i].type == CredentialFieldType.multiline
+                                          ? 3
+                                          : 1,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Value',
+                                    isDense: true,
+                                  ),
+                                ),
+                              ),
+                              if (_fields[i].isSecret ||
+                                  _fields[i].type == CredentialFieldType.password)
+                                IconButton(
+                                  tooltip: 'Generate strong password',
+                                  icon: const Icon(Icons.auto_awesome_rounded),
+                                  onPressed: () =>
+                                      _openPasswordGenerator(_fields[i]),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 6),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: TextField(
+                    controller: _notesCtrl,
+                    maxLines: 4,
+                    decoration: const InputDecoration(
+                      labelText: 'Secure Notes (optional)',
+                      alignLabelWithHint: true,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
