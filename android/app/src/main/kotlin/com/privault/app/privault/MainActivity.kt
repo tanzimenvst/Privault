@@ -10,15 +10,27 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.DocumentsContract
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 class MainActivity : FlutterFragmentActivity() {
-    private val channelName = "com.privault.app/android_usb"
+    private val usbChannelName = "com.privault.app/android_usb"
+    private val keystoreChannelName = "com.privault.app/android_keystore"
+    private val keystoreAlias = "privault_android_master_key_v1"
+    private val prefsName = "privault_secure_prefs"
     private val pickTreeRequestCode = 9481
-    private var methodChannel: MethodChannel? = null
+
+    private var usbChannel: MethodChannel? = null
     private var pendingTreePickResult: MethodChannel.Result? = null
     private var usbReceiver: BroadcastReceiver? = null
 
@@ -33,8 +45,111 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
-        methodChannel?.setMethodCallHandler { call, result ->
+        setupKeystoreChannel(flutterEngine)
+        setupUsbChannel(flutterEngine)
+        registerUsbReceiver()
+    }
+
+    private fun setupKeystoreChannel(flutterEngine: FlutterEngine) {
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, keystoreChannelName)
+            .setMethodCallHandler { call, result ->
+                val prefs = getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+                when (call.method) {
+                    "read" -> {
+                        val key = call.argument<String>("key")
+                        if (key.isNullOrEmpty()) {
+                            result.success(null)
+                            return@setMethodCallHandler
+                        }
+                        try {
+                            val stored = prefs.getString(key, null)
+                            if (stored == null) {
+                                result.success(null)
+                            } else {
+                                result.success(decryptWithAndroidKeystore(stored))
+                            }
+                        } catch (_: Exception) {
+                            result.success(null)
+                        }
+                    }
+
+                    "write" -> {
+                        val key = call.argument<String>("key")
+                        val value = call.argument<String>("value")
+                        if (key.isNullOrEmpty() || value == null) {
+                            result.error("INVALID_ARGS", "Missing key or value", null)
+                            return@setMethodCallHandler
+                        }
+                        try {
+                            val encrypted = encryptWithAndroidKeystore(value)
+                            prefs.edit().putString(key, encrypted).apply()
+                            result.success(null)
+                        } catch (e: Exception) {
+                            result.error("KEYSTORE_WRITE_ERROR", e.message, null)
+                        }
+                    }
+
+                    "delete" -> {
+                        val key = call.argument<String>("key")
+                        if (!key.isNullOrEmpty()) {
+                            prefs.edit().remove(key).apply()
+                        }
+                        result.success(null)
+                    }
+
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun getOrCreateAndroidKeystoreKey(): SecretKey {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val existing = keyStore.getEntry(keystoreAlias, null) as? KeyStore.SecretKeyEntry
+        if (existing != null) {
+            return existing.secretKey
+        }
+        val keyGen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        val spec = KeyGenParameterSpec.Builder(
+            keystoreAlias,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .build()
+        keyGen.init(spec)
+        return keyGen.generateKey()
+    }
+
+    private fun encryptWithAndroidKeystore(plaintext: String): String {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateAndroidKeystoreKey())
+        val iv = cipher.iv
+        val cipherBytes = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
+        val combined = ByteArray(1 + iv.size + cipherBytes.size)
+        combined[0] = iv.size.toByte()
+        System.arraycopy(iv, 0, combined, 1, iv.size)
+        System.arraycopy(cipherBytes, 0, combined, 1 + iv.size, cipherBytes.size)
+        return Base64.encodeToString(combined, Base64.NO_WRAP)
+    }
+
+    private fun decryptWithAndroidKeystore(encoded: String): String {
+        val combined = Base64.decode(encoded, Base64.NO_WRAP)
+        val ivLen = combined[0].toInt() and 0xFF
+        val iv = combined.copyOfRange(1, 1 + ivLen)
+        val cipherBytes = combined.copyOfRange(1 + ivLen, combined.size)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(
+            Cipher.DECRYPT_MODE,
+            getOrCreateAndroidKeystoreKey(),
+            GCMParameterSpec(128, iv)
+        )
+        return String(cipher.doFinal(cipherBytes), Charsets.UTF_8)
+    }
+
+    private fun setupUsbChannel(flutterEngine: FlutterEngine) {
+        usbChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, usbChannelName)
+        usbChannel?.setMethodCallHandler { call, result ->
             when (call.method) {
                 "pickExternalFolder" -> {
                     if (pendingTreePickResult != null) {
@@ -83,8 +198,6 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
-
-        registerUsbReceiver()
     }
 
     private fun registerUsbReceiver() {
@@ -103,11 +216,11 @@ class MainActivity : FlutterFragmentActivity() {
                     action == Intent.ACTION_MEDIA_MOUNTED
                 ) {
                     runOnUiThread {
-                        methodChannel?.invokeMethod("onUsbConnected", null)
+                        usbChannel?.invokeMethod("onUsbConnected", null)
                     }
                 } else if (action == UsbManager.ACTION_USB_DEVICE_DETACHED) {
                     runOnUiThread {
-                        methodChannel?.invokeMethod("onUsbDisconnected", null)
+                        usbChannel?.invokeMethod("onUsbDisconnected", null)
                     }
                 }
             }

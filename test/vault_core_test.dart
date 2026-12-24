@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -5,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:privault/core/crypto/vault_crypto.dart';
 import 'package:privault/core/models/vault_models.dart';
 import 'package:privault/core/storage/local_vault_store.dart';
+import 'package:privault/core/storage/windows_dpapi.dart';
 import 'package:privault/features/sync/merge_engine.dart';
 
 void main() {
@@ -247,4 +249,16 @@ void main() {
       expect(res.localChanged, isTrue);
     });
   });
+
+  if (Platform.isWindows) {
+    group('WindowsDpapi (native crypt32.dll)', () {
+      test('protects and unprotects secret bytes cleanly', () {
+        final plain = Uint8List.fromList(utf8.encode('Privault-DPAPI-Secret-Test!'));
+        final protected = WindowsDpapi.protect(plain);
+        expect(protected, isNot(equals(plain)));
+        final restored = WindowsDpapi.unprotect(protected);
+        expect(utf8.decode(restored), 'Privault-DPAPI-Secret-Test!');
+      });
+    });
+  }
 }
