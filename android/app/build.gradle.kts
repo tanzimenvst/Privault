@@ -47,3 +47,19 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// Automatically produce build/app/outputs/flutter-apk/privault.apk on release builds
+tasks.matching { it.name == "assembleRelease" }.configureEach {
+    val buildDirFile = layout.buildDirectory.asFile
+    doLast {
+        val flutterApkDir = buildDirFile.get().resolve("outputs/flutter-apk")
+        val releaseApk = flutterApkDir.resolve("app-release.apk").takeIf { it.exists() }
+            ?: buildDirFile.get().resolve("outputs/apk/release/app-release.apk")
+        if (releaseApk.exists()) {
+            flutterApkDir.mkdirs()
+            val targetApk = flutterApkDir.resolve("privault.apk")
+            releaseApk.copyTo(targetApk, overwrite = true)
+            println("Copied release APK to: ${targetApk.absolutePath}")
+        }
+    }
+}
