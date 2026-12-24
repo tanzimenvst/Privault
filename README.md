@@ -28,13 +28,13 @@ Personal offline-first encrypted credential manager for **Android** and **Window
 
 ## Building & Packaging Release Versions
 1. Bump `version:` in `pubspec.yaml` (e.g. `1.0.0+1` → `1.0.1+2`).
-2. Run the packaging script to build and create `releases/Privault_v<version>.zip` (containing `Privault.apk` and `Privault_Windows/`):
+2. Run the packaging script to build and create a local zip at `releases/Privault_v<version>.zip` (containing `Privault.apk` and `Privault_Windows/`). The `releases/` folder is gitignored—upload the zip to **GitHub → Releases**:
 ```powershell
 # Run automated tests & analyzer
 flutter analyze
 flutter test
 
-# Build & package releases/Privault_v<version>.zip
+# Build & package local releases/Privault_v<version>.zip
 powershell -ExecutionPolicy Bypass -File .\package_release.ps1 -BuildFirst
 ```
 

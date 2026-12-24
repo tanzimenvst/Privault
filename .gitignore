@@ -1,3 +1,6 @@
+# Local release zips (uploaded to GitHub Releases instead of Git history)
+releases/
+
 # Secrets & Vault Data (NEVER commit!)
 *.privault
 *.privault.bak
