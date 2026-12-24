@@ -2,8 +2,11 @@
 *.privault
 *.privault.bak
 *.privault.tmp
+*.dpapi
+.privault_drive
 .env
 .env.*
+client_secret*.json
 lib/core/config/secrets.dart
 android/app/google-services.json
 android/key.properties

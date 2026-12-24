@@ -26,17 +26,16 @@ Personal offline-first encrypted credential manager for **Android** and **Window
 4. Under *APIs & Services → Credentials*, create an **OAuth client ID** of type **Desktop app**.
 5. Open Privault → **Sync & USB** → **Connect Google Drive**, paste your Client ID & Client Secret, and sign in once.
 
-## Building Release Outputs
+## Building & Packaging Release Versions
+1. Bump `version:` in `pubspec.yaml` (e.g. `1.0.0+1` → `1.0.1+2`).
+2. Run the packaging script to build and create `releases/Privault_v<version>.zip` (containing `Privault.apk` and `Privault_Windows/`):
 ```powershell
 # Run automated tests & analyzer
 flutter analyze
 flutter test
 
-# Build standalone Android APK
-flutter build apk --release
-
-# Build standalone Windows app (requires Visual Studio 2022 C++ Build Tools + Windows Developer Mode)
-flutter build windows --release
+# Build & package releases/Privault_v<version>.zip
+powershell -ExecutionPolicy Bypass -File .\package_release.ps1 -BuildFirst
 ```
 
 ## Security Notice for Private GitHub Backups
