@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.usb.UsbManager
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.DocumentsContract
@@ -33,6 +34,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var usbChannel: MethodChannel? = null
     private var pendingTreePickResult: MethodChannel.Result? = null
     private var usbReceiver: BroadcastReceiver? = null
+    private var multicastLock: WifiManager.MulticastLock? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,6 +43,15 @@ class MainActivity : FlutterFragmentActivity() {
             WindowManager.LayoutParams.FLAG_SECURE,
             WindowManager.LayoutParams.FLAG_SECURE
         )
+        // Allow receiving UDP broadcast packets on Android Wi-Fi chips for LAN sync
+        try {
+            val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+            multicastLock = wifi?.createMulticastLock("privault_lan_sync")?.apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        } catch (_: Exception) {
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -242,6 +253,12 @@ class MainActivity : FlutterFragmentActivity() {
                 unregisterReceiver(it)
             } catch (_: Exception) {
             }
+        }
+        try {
+            if (multicastLock?.isHeld == true) {
+                multicastLock?.release()
+            }
+        } catch (_: Exception) {
         }
         super.onDestroy()
     }

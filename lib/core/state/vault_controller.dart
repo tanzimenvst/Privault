@@ -39,6 +39,7 @@ class VaultController extends ChangeNotifier {
   String? _activePassphrase;
   Timer? _inactivityTimer;
   Timer? _clipboardClearTimer;
+  bool _suspendBackgroundLock = false;
 
   VaultController({
     required this.secureStorage,
@@ -81,6 +82,19 @@ class VaultController extends ChangeNotifier {
   VaultData? get vault => _vault;
   bool get isAndroid => Platform.isAndroid;
   bool get isWindows => Platform.isWindows;
+  bool get suspendBackgroundLock => _suspendBackgroundLock;
+
+  /// Temporarily pauses Android onPause auto-lock while opening Chrome for
+  /// Google OAuth or the Android system folder/file picker.
+  Future<T> runWithAutoLockSuspended<T>(Future<T> Function() action) async {
+    _suspendBackgroundLock = true;
+    try {
+      return await action();
+    } finally {
+      _suspendBackgroundLock = false;
+      _resetInactivityTimer();
+    }
+  }
 
   String get lanPairingFingerprint => _activePassphrase == null
       ? 'Locked'
@@ -253,13 +267,60 @@ class VaultController extends ChangeNotifier {
     final idx = list.indexWhere((e) => e.id == entry.id);
     final now = DateTime.now().toUtc();
     if (idx >= 0) {
+      final previous = list[idx];
+      var updatedHistory = List<CredentialSnapshot>.from(previous.history);
+      // Save previous snapshot automatically whenever content actually changed
+      if (!previous.hasSameContentAs(entry)) {
+        updatedHistory.insert(0, CredentialSnapshot.fromEntry(previous));
+        if (updatedHistory.length > CredentialEntry.maxHistorySnapshots) {
+          updatedHistory =
+              updatedHistory.sublist(0, CredentialEntry.maxHistorySnapshots);
+        }
+      }
       list[idx] = entry.copyWith(
         updatedAt: now,
-        revision: list[idx].revision + 1,
+        revision: previous.revision + 1,
+        history: updatedHistory,
       );
     } else {
       list.add(entry.copyWith(createdAt: now, updatedAt: now, revision: 1));
     }
+    await _persistAndTriggerSync(_vault!.copyWith(entries: list, updatedAt: now));
+  }
+
+  /// Restores a previous version snapshot from an entry's history (preserving
+  /// the current version in history as well so nothing is ever lost).
+  Future<void> restoreEntrySnapshot({
+    required String entryId,
+    required CredentialSnapshot snapshot,
+  }) async {
+    if (!_isUnlocked || _vault == null || _activePassphrase == null) return;
+    final matches = _vault!.entries.where((e) => e.id == entryId);
+    if (matches.isEmpty) return;
+    final current = matches.first;
+    final restored = current.copyWith(
+      categoryId: snapshot.categoryId,
+      title: snapshot.title,
+      subtitle: snapshot.subtitle,
+      fields: List<CredentialField>.from(snapshot.fields),
+      notes: snapshot.notes,
+      clearDeletedAt: true,
+    );
+    await upsertEntry(restored);
+  }
+
+  /// Restores a soft-deleted entry from Recently Deleted (Trash) and syncs it back.
+  Future<void> restoreDeletedEntry(String entryId) async {
+    if (!_isUnlocked || _vault == null || _activePassphrase == null) return;
+    final now = DateTime.now().toUtc();
+    final list = _vault!.entries.map((e) {
+      if (e.id != entryId) return e;
+      return e.copyWith(
+        clearDeletedAt: true,
+        updatedAt: now,
+        revision: e.revision + 1,
+      );
+    }).toList();
     await _persistAndTriggerSync(_vault!.copyWith(entries: list, updatedAt: now));
   }
 

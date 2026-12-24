@@ -39,6 +39,193 @@ class _CredentialDetailScreenState extends State<CredentialDetailScreen> {
     );
   }
 
+  Future<void> _showVersionHistory(CredentialEntry entry) async {
+    final dateFmt = DateFormat('MMM d, yyyy · h:mm a');
+    final revealedSnapshots = <int>{};
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.65,
+          maxChildSize: 0.9,
+          minChildSize: 0.35,
+          builder: (ctx, scrollCtrl) => Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                child: Row(
+                  children: [
+                    const Icon(Icons.history_rounded),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Version History (${entry.history.length})',
+                            style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                          ),
+                          Text(
+                            'Saved automatically before every edit · Synced across devices',
+                            style: Theme.of(ctx).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: entry.history.isEmpty
+                    ? const Center(
+                        child: Text('No previous versions yet for this entry.'),
+                      )
+                    : ListView.separated(
+                        controller: scrollCtrl,
+                        padding: const EdgeInsets.all(16),
+                        itemCount: entry.history.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 12),
+                        itemBuilder: (ctx, index) {
+                          final snap = entry.history[index];
+                          final revealed = revealedSnapshots.contains(index);
+                          return Card(
+                            child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              snap.title,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            Text(
+                                              dateFmt.format(
+                                                  snap.savedAt.toLocal()),
+                                              style: Theme.of(ctx)
+                                                  .textTheme
+                                                  .bodySmall,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      IconButton(
+                                        tooltip: revealed
+                                            ? 'Hide secrets'
+                                            : 'Reveal secrets',
+                                        icon: Icon(
+                                          revealed
+                                              ? Icons.visibility_off_outlined
+                                              : Icons.visibility_outlined,
+                                          size: 20,
+                                        ),
+                                        onPressed: () => setModalState(() {
+                                          if (revealed) {
+                                            revealedSnapshots.remove(index);
+                                          } else {
+                                            revealedSnapshots.add(index);
+                                          }
+                                        }),
+                                      ),
+                                      FilledButton.tonalIcon(
+                                        onPressed: () async {
+                                          await widget.controller
+                                              .restoreEntrySnapshot(
+                                            entryId: entry.id,
+                                            snapshot: snap,
+                                          );
+                                          if (ctx.mounted) {
+                                            Navigator.pop(ctx);
+                                          }
+                                          if (mounted) {
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                              const SnackBar(
+                                                content: Text(
+                                                  'Restored previous version & syncing across devices.',
+                                                ),
+                                              ),
+                                            );
+                                          }
+                                        },
+                                        icon: const Icon(
+                                          Icons.restore_rounded,
+                                          size: 18,
+                                        ),
+                                        label: const Text('Restore'),
+                                      ),
+                                    ],
+                                  ),
+                                  const Divider(height: 16),
+                                  for (final f in snap.fields)
+                                    Padding(
+                                      padding:
+                                          const EdgeInsets.only(bottom: 4),
+                                      child: Row(
+                                        children: [
+                                          SizedBox(
+                                            width: 130,
+                                            child: Text(
+                                              '${f.label}:',
+                                              style: Theme.of(ctx)
+                                                  .textTheme
+                                                  .labelMedium,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                          Expanded(
+                                            child: Text(
+                                              f.value.isEmpty
+                                                  ? '—'
+                                                  : (f.isSecret && !revealed
+                                                      ? '••••••••'
+                                                      : f.value),
+                                              style: TextStyle(
+                                                fontFamily: f.isSecret
+                                                    ? 'monospace'
+                                                    : null,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  if (snap.notes.trim().isNotEmpty) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Notes: ${snap.notes}',
+                                      style: Theme.of(ctx).textTheme.bodySmall,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _confirmDelete(CredentialEntry entry) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -96,6 +283,15 @@ class _CredentialDetailScreenState extends State<CredentialDetailScreen> {
           appBar: AppBar(
             title: Text(entry.title),
             actions: [
+              if (entry.history.isNotEmpty)
+                IconButton(
+                  tooltip: 'Version History (${entry.history.length})',
+                  icon: Badge.count(
+                    count: entry.history.length,
+                    child: const Icon(Icons.history_rounded),
+                  ),
+                  onPressed: () => _showVersionHistory(entry),
+                ),
               IconButton(
                 tooltip: entry.isFavorite ? 'Remove favorite' : 'Favorite',
                 icon: Icon(
@@ -223,6 +419,18 @@ class _CredentialDetailScreenState extends State<CredentialDetailScreen> {
                     ),
                   ],
                   const SizedBox(height: 16),
+                  if (entry.history.isNotEmpty) ...[
+                    Center(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _showVersionHistory(entry),
+                        icon: const Icon(Icons.history_rounded, size: 18),
+                        label: Text(
+                          'View Previous Versions (${entry.history.length})',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   Text(
                     'Last updated: ${dateFmt.format(entry.updatedAt.toLocal())}',
                     textAlign: TextAlign.center,

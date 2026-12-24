@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/state/vault_controller.dart';
@@ -198,6 +199,66 @@ class SettingsScreen extends StatelessWidget {
     pinCtrl.dispose();
   }
 
+  Future<void> _showTrashDialog(BuildContext context) async {
+    final dateFmt = DateFormat('MMM d, yyyy · h:mm a');
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => ListenableBuilder(
+        listenable: controller,
+        builder: (ctx, _) {
+          final deleted = controller.vault?.deletedEntries ?? const [];
+          return AlertDialog(
+            title: Text('Recently Deleted (${deleted.length})'),
+            content: SizedBox(
+              width: 440,
+              height: deleted.isEmpty ? 100 : 340,
+              child: deleted.isEmpty
+                  ? const Center(
+                      child: Text('No deleted credentials in Trash.'),
+                    )
+                  : ListView.separated(
+                      itemCount: deleted.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (ctx, idx) {
+                        final entry = deleted[idx];
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(entry.title),
+                          subtitle: Text(
+                            'Deleted ${dateFmt.format((entry.deletedAt ?? entry.updatedAt).toLocal())}',
+                          ),
+                          trailing: FilledButton.tonalIcon(
+                            onPressed: () async {
+                              await controller.restoreDeletedEntry(entry.id);
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'Restored "${entry.title}" & syncing.',
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                            icon: const Icon(Icons.restore_rounded, size: 18),
+                            label: const Text('Restore'),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Close'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _showAddCategoryDialog(BuildContext context) async {
     final nameCtrl = TextEditingController();
     var iconKey = 'folder';
@@ -376,6 +437,18 @@ class SettingsScreen extends StatelessWidget {
                           onPressed: () =>
                               _showChangeMasterPassphraseDialog(context),
                           child: const Text('Change'),
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.restore_from_trash_rounded),
+                        title: const Text('Recently Deleted (Trash)'),
+                        subtitle: Text(
+                          '${controller.vault?.deletedEntries.length ?? 0} deleted credential(s) available to restore',
+                        ),
+                        trailing: OutlinedButton(
+                          onPressed: () => _showTrashDialog(context),
+                          child: const Text('Open'),
                         ),
                       ),
                       const Divider(height: 1),

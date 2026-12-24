@@ -246,7 +246,76 @@ void main() {
         remote: VaultData.empty().copyWith(entries: [deleted]),
       );
       expect(res.merged.activeEntries, isEmpty);
+      expect(res.merged.deletedEntries.length, 1);
       expect(res.localChanged, isTrue);
+    });
+
+    test('preserves and merges entry version history snapshots across devices',
+        () async {
+      final t1 = DateTime.utc(2026, 12, 20, 10, 0);
+      final t2 = DateTime.utc(2026, 12, 20, 11, 0);
+      final t3 = DateTime.utc(2026, 12, 20, 12, 0);
+
+      final snap1 = CredentialSnapshot(
+        savedAt: t1,
+        categoryId: VaultCategory.bankId,
+        title: 'Main Bank',
+        fields: const [
+          CredentialField(id: 'f1', label: 'PIN', value: '1234', isSecret: true),
+        ],
+      );
+      final snap2 = CredentialSnapshot(
+        savedAt: t2,
+        categoryId: VaultCategory.bankId,
+        title: 'Main Bank',
+        fields: const [
+          CredentialField(id: 'f1', label: 'PIN', value: '5678', isSecret: true),
+        ],
+      );
+
+      final localEntry = CredentialEntry(
+        id: 'bank-1',
+        categoryId: VaultCategory.bankId,
+        title: 'Main Bank',
+        fields: const [
+          CredentialField(id: 'f1', label: 'PIN', value: '5678', isSecret: true),
+        ],
+        createdAt: t1,
+        updatedAt: t2,
+        history: [snap1],
+      );
+
+      final remoteEntry = localEntry.copyWith(
+        fields: const [
+          CredentialField(id: 'f1', label: 'PIN', value: '9999', isSecret: true),
+        ],
+        updatedAt: t3,
+        revision: 3,
+        history: [snap2],
+      );
+
+      final merged = VaultMerger.merge(
+        local: VaultData.empty().copyWith(entries: [localEntry]),
+        remote: VaultData.empty().copyWith(entries: [remoteEntry]),
+      );
+
+      final entry = merged.merged.activeEntries.first;
+      expect(entry.fields.first.value, '9999');
+      expect(entry.history.length, 2);
+      expect(entry.history.first.fields.first.value, '5678');
+      expect(entry.history.last.fields.first.value, '1234');
+
+      // Verify history survives full encrypted `.privault` round-trip
+      final enc = await VaultCrypto.encryptVault(
+        vault: merged.merged,
+        passphrase: 'HistoryPassphrase!',
+        kdf: KdfParams.testFast,
+      );
+      final dec = await VaultCrypto.decryptVault(
+        encryptedBytes: enc,
+        passphrase: 'HistoryPassphrase!',
+      );
+      expect(dec.activeEntries.first.history.length, 2);
     });
   });
 

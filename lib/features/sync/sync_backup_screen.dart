@@ -123,9 +123,11 @@ class _SyncBackupScreenState extends State<SyncBackupScreen> {
 
     setState(() => _driveBusy = true);
     try {
-      final email = await drive.connectAccount(
-        overrideClientId: idCtrl.text,
-        overrideClientSecret: secretCtrl.text,
+      final email = await widget.controller.runWithAutoLockSuspended(
+        () => drive.connectAccount(
+          overrideClientId: idCtrl.text,
+          overrideClientSecret: secretCtrl.text,
+        ),
       );
       await _loadDriveStatus();
       if (mounted) {
@@ -156,8 +158,9 @@ class _SyncBackupScreenState extends State<SyncBackupScreen> {
   }
 
   Future<void> _uploadAndDecryptFile() async {
-    final Uint8List? bytes =
-        await widget.controller.externalBackup.pickEncryptedVaultFile();
+    final Uint8List? bytes = await widget.controller.runWithAutoLockSuspended(
+      () => widget.controller.externalBackup.pickEncryptedVaultFile(),
+    );
     if (bytes == null || !mounted) return;
 
     if (!VaultCrypto.isPrivaultFile(bytes)) {
@@ -289,7 +292,9 @@ class _SyncBackupScreenState extends State<SyncBackupScreen> {
   }
 
   Future<void> _exportManualCopy() async {
-    final path = await widget.controller.exportManualBackup();
+    final path = await widget.controller.runWithAutoLockSuspended(
+      () => widget.controller.exportManualBackup(),
+    );
     if (!mounted) return;
     if (path != null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -523,8 +528,11 @@ class _SyncBackupScreenState extends State<SyncBackupScreen> {
                           children: [
                             FilledButton.icon(
                               onPressed: () async {
-                                final ok = await widget.controller.externalBackup
-                                    .pairExternalStorage();
+                                final ok = await widget.controller
+                                    .runWithAutoLockSuspended(
+                                  () => widget.controller.externalBackup
+                                      .pairExternalStorage(),
+                                );
                                 if (ok && context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(

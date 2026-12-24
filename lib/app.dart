@@ -31,8 +31,10 @@ class _PrivaultAppState extends State<PrivaultApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Auto-lock on Android whenever the user leaves/backgrounds Privault
+    // (unless temporarily suspended for in-app Google Sign-In or file picker).
     if (widget.controller.isAndroid &&
         widget.controller.isUnlocked &&
+        !widget.controller.suspendBackgroundLock &&
         (state == AppLifecycleState.paused ||
             state == AppLifecycleState.hidden)) {
       widget.controller.lockVault();

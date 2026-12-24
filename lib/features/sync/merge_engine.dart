@@ -97,7 +97,8 @@ class VaultMerger {
             !rEntry.isDeleted;
 
         if (rEntry.updatedAt.isAfter(lEntry.updatedAt)) {
-          mergedEntries[rEntry.id] = rEntry;
+          final combinedHistory = _mergeHistory(rEntry.history, lEntry.history);
+          mergedEntries[rEntry.id] = rEntry.copyWith(history: combinedHistory);
           updatedFromRemote++;
           localChanged = true;
           if (bothEditedAfterLastSync) {
@@ -107,6 +108,8 @@ class VaultMerger {
             remoteNeedsUpdate = true;
           }
         } else if (lEntry.updatedAt.isAfter(rEntry.updatedAt)) {
+          final combinedHistory = _mergeHistory(lEntry.history, rEntry.history);
+          mergedEntries[rEntry.id] = lEntry.copyWith(history: combinedHistory);
           remoteNeedsUpdate = true;
           if (bothEditedAfterLastSync) {
             final conflictCopy = _buildConflictCopy(rEntry);
@@ -160,6 +163,22 @@ class VaultMerger {
       localChanged: localChanged,
       remoteNeedsUpdate: remoteNeedsUpdate,
     );
+  }
+
+  static List<CredentialSnapshot> _mergeHistory(
+    List<CredentialSnapshot> primary,
+    List<CredentialSnapshot> secondary,
+  ) {
+    final byTimestamp = <String, CredentialSnapshot>{};
+    for (final s in [...primary, ...secondary]) {
+      byTimestamp[s.savedAt.toUtc().toIso8601String()] = s;
+    }
+    final merged = byTimestamp.values.toList()
+      ..sort((a, b) => b.savedAt.compareTo(a.savedAt));
+    if (merged.length > CredentialEntry.maxHistorySnapshots) {
+      return merged.sublist(0, CredentialEntry.maxHistorySnapshots);
+    }
+    return merged;
   }
 
   static CredentialEntry _buildConflictCopy(CredentialEntry older) {

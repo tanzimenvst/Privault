@@ -239,7 +239,58 @@ class CredentialField {
   }
 }
 
+class CredentialSnapshot {
+  final DateTime savedAt;
+  final String categoryId;
+  final String title;
+  final String subtitle;
+  final List<CredentialField> fields;
+  final String notes;
+
+  const CredentialSnapshot({
+    required this.savedAt,
+    required this.categoryId,
+    required this.title,
+    this.subtitle = '',
+    required this.fields,
+    this.notes = '',
+  });
+
+  factory CredentialSnapshot.fromEntry(CredentialEntry entry) =>
+      CredentialSnapshot(
+        savedAt: entry.updatedAt.toUtc(),
+        categoryId: entry.categoryId,
+        title: entry.title,
+        subtitle: entry.subtitle,
+        fields: List<CredentialField>.from(entry.fields),
+        notes: entry.notes,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'savedAt': savedAt.toUtc().toIso8601String(),
+        'categoryId': categoryId,
+        'title': title,
+        'subtitle': subtitle,
+        'fields': fields.map((f) => f.toJson()).toList(),
+        'notes': notes,
+      };
+
+  factory CredentialSnapshot.fromJson(Map<String, dynamic> json) =>
+      CredentialSnapshot(
+        savedAt: DateTime.parse(json['savedAt'] as String).toUtc(),
+        categoryId: (json['categoryId'] as String?) ?? VaultCategory.othersId,
+        title: (json['title'] as String?) ?? '',
+        subtitle: (json['subtitle'] as String?) ?? '',
+        fields: ((json['fields'] as List?) ?? const [])
+            .map((e) => CredentialField.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        notes: (json['notes'] as String?) ?? '',
+      );
+}
+
 class CredentialEntry {
+  static const int maxHistorySnapshots = 10;
+
   final String id;
   final String categoryId;
   final String title;
@@ -251,6 +302,7 @@ class CredentialEntry {
   final DateTime updatedAt;
   final DateTime? deletedAt;
   final int revision;
+  final List<CredentialSnapshot> history;
 
   const CredentialEntry({
     required this.id,
@@ -264,6 +316,7 @@ class CredentialEntry {
     required this.updatedAt,
     this.deletedAt,
     this.revision = 1,
+    this.history = const [],
   });
 
   bool get isDeleted => deletedAt != null;
@@ -304,6 +357,7 @@ class CredentialEntry {
     DateTime? deletedAt,
     bool clearDeletedAt = false,
     int? revision,
+    List<CredentialSnapshot>? history,
   }) {
     return CredentialEntry(
       id: id ?? this.id,
@@ -317,6 +371,7 @@ class CredentialEntry {
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
       revision: revision ?? this.revision,
+      history: history ?? this.history,
     );
   }
 
@@ -356,6 +411,7 @@ class CredentialEntry {
         'updatedAt': updatedAt.toUtc().toIso8601String(),
         'deletedAt': deletedAt?.toUtc().toIso8601String(),
         'revision': revision,
+        'history': history.map((h) => h.toJson()).toList(),
       };
 
   factory CredentialEntry.fromJson(Map<String, dynamic> json) =>
@@ -375,6 +431,9 @@ class CredentialEntry {
             ? DateTime.parse(json['deletedAt'] as String).toUtc()
             : null,
         revision: (json['revision'] as int?) ?? 1,
+        history: ((json['history'] as List?) ?? const [])
+            .map((e) => CredentialSnapshot.fromJson(e as Map<String, dynamic>))
+            .toList(),
       );
 }
 
@@ -408,6 +467,11 @@ class VaultData {
 
   List<CredentialEntry> get activeEntries =>
       entries.where((e) => !e.isDeleted).toList();
+
+  List<CredentialEntry> get deletedEntries =>
+      entries.where((e) => e.isDeleted).toList()
+        ..sort((a, b) => (b.deletedAt ?? b.updatedAt)
+            .compareTo(a.deletedAt ?? a.updatedAt));
 
   VaultData copyWith({
     String? vaultId,

@@ -20,7 +20,7 @@ class VaultHomeScreen extends StatefulWidget {
 
 class _VaultHomeScreenState extends State<VaultHomeScreen> {
   int _navIndex = 0; // 0 = Vault, 1 = Sync & USB, 2 = Settings
-  String _selectedCategoryId = 'all'; // 'all', 'favorites', or categoryId
+  String _selectedCategoryId = 'favorites'; // 'favorites' (default), 'all', or categoryId
   final _searchCtrl = TextEditingController();
   String _query = '';
 
@@ -254,16 +254,6 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
             ),
           ),
           sideItem(
-            icon: Icons.all_inbox_rounded,
-            label: 'All Credentials',
-            count: allEntries.length,
-            selected: _navIndex == 0 && _selectedCategoryId == 'all',
-            onTap: () => setState(() {
-              _navIndex = 0;
-              _selectedCategoryId = 'all';
-            }),
-          ),
-          sideItem(
             icon: Icons.star_rounded,
             label: 'Favorites',
             iconColor: Colors.amber,
@@ -272,6 +262,16 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
             onTap: () => setState(() {
               _navIndex = 0;
               _selectedCategoryId = 'favorites';
+            }),
+          ),
+          sideItem(
+            icon: Icons.all_inbox_rounded,
+            label: 'All Credentials',
+            count: allEntries.length,
+            selected: _navIndex == 0 && _selectedCategoryId == 'all',
+            onTap: () => setState(() {
+              _navIndex = 0;
+              _selectedCategoryId = 'all';
             }),
           ),
           const Padding(
@@ -382,21 +382,21 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
-                    label: const Text('All'),
-                    selected: _selectedCategoryId == 'all',
-                    onSelected: (_) =>
-                        setState(() => _selectedCategoryId = 'all'),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
                     avatar: const Icon(Icons.star_rounded,
                         size: 16, color: Colors.amber),
                     label: const Text('Favorites'),
                     selected: _selectedCategoryId == 'favorites',
                     onSelected: (_) =>
                         setState(() => _selectedCategoryId = 'favorites'),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: const Text('All'),
+                    selected: _selectedCategoryId == 'all',
+                    onSelected: (_) =>
+                        setState(() => _selectedCategoryId = 'all'),
                   ),
                 ),
                 for (final cat in categories)
@@ -435,7 +435,9 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
                         Text(
                           _query.isNotEmpty
                               ? 'No matching credentials'
-                              : 'Your encrypted vault is ready',
+                              : (_selectedCategoryId == 'favorites'
+                                  ? 'No favorite credentials yet'
+                                  : 'Your encrypted vault is ready'),
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w600,
                           ),
@@ -444,12 +446,27 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
                         Text(
                           _query.isNotEmpty
                               ? 'Try a different keyword or category.'
-                              : 'Tap "Add Credential" to store Bank Info, Email logins, or other secrets.',
+                              : (_selectedCategoryId == 'favorites'
+                                  ? 'Tap the ★ star on any credential to pin it here, or browse All.'
+                                  : 'Tap "Add Credential" to store Bank Info, Email logins, or other secrets.'),
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
+                        if (_query.isEmpty &&
+                            _selectedCategoryId == 'favorites' &&
+                            vault.activeEntries.isNotEmpty) ...[
+                          const SizedBox(height: 14),
+                          OutlinedButton.icon(
+                            onPressed: () =>
+                                setState(() => _selectedCategoryId = 'all'),
+                            icon: const Icon(Icons.all_inbox_rounded, size: 18),
+                            label: Text(
+                              'View All (${vault.activeEntries.length})',
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
