@@ -434,11 +434,22 @@ class _CredentialEditorScreenState extends State<CredentialEditorScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Credential Fields',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                  Row(
+                    children: [
+                      Text(
+                        'Credential Fields',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '(drag ⋮⋮ to reorder)',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
                   TextButton.icon(
                     onPressed: _addCustomField,
@@ -448,73 +459,102 @@ class _CredentialEditorScreenState extends State<CredentialEditorScreen> {
                 ],
               ),
               const SizedBox(height: 8),
-              for (var i = 0; i < _fields.length; i++)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _fields[i].labelCtrl,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Field Label',
-                                    isDense: true,
+              ReorderableListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                buildDefaultDragHandles: false,
+                itemCount: _fields.length,
+                onReorderItem: (oldIndex, newIndex) {
+                  setState(() {
+                    final moved = _fields.removeAt(oldIndex);
+                    _fields.insert(newIndex, moved);
+                  });
+                },
+                itemBuilder: (context, i) {
+                  final field = _fields[i];
+                  return Padding(
+                    key: ValueKey(field.id),
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          children: [
+                            Row(
+                              children: [
+                                ReorderableDragStartListener(
+                                  index: i,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: Icon(
+                                      Icons.drag_indicator_rounded,
+                                      size: 22,
+                                      color: theme.colorScheme.onSurfaceVariant
+                                          .withValues(alpha: 0.7),
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                              Tooltip(
-                                message: 'Mask as Secret',
-                                child: FilterChip(
-                                  label: const Text('Secret'),
-                                  selected: _fields[i].isSecret,
-                                  onSelected: (v) => setState(
-                                      () => _fields[i].isSecret = v),
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'Remove field',
-                                icon: const Icon(Icons.close_rounded, size: 20),
-                                onPressed: () => _removeField(i),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _fields[i].valueCtrl,
-                                  maxLines:
-                                      _fields[i].type == CredentialFieldType.multiline
-                                          ? 3
-                                          : 1,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Value',
-                                    isDense: true,
+                                Expanded(
+                                  child: TextField(
+                                    controller: field.labelCtrl,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Field Label',
+                                      isDense: true,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              if (_fields[i].isSecret ||
-                                  _fields[i].type == CredentialFieldType.password)
+                                const SizedBox(width: 8),
+                                Tooltip(
+                                  message: 'Mask as Secret',
+                                  child: FilterChip(
+                                    label: const Text('Secret'),
+                                    selected: field.isSecret,
+                                    onSelected: (v) =>
+                                        setState(() => field.isSecret = v),
+                                  ),
+                                ),
                                 IconButton(
-                                  tooltip: 'Generate strong password',
-                                  icon: const Icon(Icons.auto_awesome_rounded),
-                                  onPressed: () =>
-                                      _openPasswordGenerator(_fields[i]),
+                                  tooltip: 'Remove field',
+                                  icon:
+                                      const Icon(Icons.close_rounded, size: 20),
+                                  onPressed: () => _removeField(i),
                                 ),
-                            ],
-                          ),
-                        ],
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: field.valueCtrl,
+                                    maxLines: field.type ==
+                                            CredentialFieldType.multiline
+                                        ? 3
+                                        : 1,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Value',
+                                      isDense: true,
+                                    ),
+                                  ),
+                                ),
+                                if (field.isSecret ||
+                                    field.type == CredentialFieldType.password)
+                                  IconButton(
+                                    tooltip: 'Generate strong password',
+                                    icon:
+                                        const Icon(Icons.auto_awesome_rounded),
+                                    onPressed: () =>
+                                        _openPasswordGenerator(field),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                ),
+                  );
+                },
+              ),
               const SizedBox(height: 6),
               Card(
                 child: Padding(

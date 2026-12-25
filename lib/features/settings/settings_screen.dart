@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/models/vault_models.dart';
 import '../../core/state/vault_controller.dart';
 import '../../core/theme/app_theme.dart';
 
@@ -259,83 +260,131 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _showAddCategoryDialog(BuildContext context) async {
-    final nameCtrl = TextEditingController();
-    var iconKey = 'folder';
-    var colorVal = AppTheme.availableColorValues.first;
+  Future<void> _showCategoryDialog(
+    BuildContext context, {
+    VaultCategory? existing,
+  }) async {
+    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    var iconKey = existing?.iconKey ?? 'groups';
+    var colorVal = existing?.colorValue ?? AppTheme.availableColorValues.first;
+    final isEditing = existing != null;
 
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => AlertDialog(
-          title: const Text('New Category'),
+          title: Text(isEditing ? 'Edit Category' : 'New Category'),
           content: SizedBox(
-            width: 360,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: nameCtrl,
-                  autofocus: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Category Name',
-                    hintText: 'e.g., Social Media, Work, Crypto',
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: nameCtrl,
+                    autofocus: !isEditing,
+                    enabled: !(existing?.isBuiltIn ?? false),
+                    decoration: InputDecoration(
+                      labelText: 'Category Name',
+                      hintText:
+                          'e.g., Social Media, Career & Tech, My Devices, Office',
+                      helperText: (existing?.isBuiltIn ?? false)
+                          ? 'Built-in category name is fixed (icon & color can be customized)'
+                          : null,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 14),
-                const Text('Icon'),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: AppTheme.availableIconKeys.map((k) {
-                    final selected = iconKey == k;
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () => setModalState(() => iconKey = k),
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? Color(colorVal).withValues(alpha: 0.18)
-                              : null,
-                          border: Border.all(
-                            color: selected
-                                ? Color(colorVal)
-                                : Colors.grey.withValues(alpha: 0.3),
-                          ),
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Icon',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        AppTheme.categoryIconLabel(iconKey),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: Color(colorVal),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: AppTheme.availableIconKeys.map((k) {
+                      final selected = iconKey == k;
+                      return Tooltip(
+                        message: AppTheme.categoryIconLabel(k),
+                        child: InkWell(
                           borderRadius: BorderRadius.circular(10),
+                          onTap: () => setModalState(() => iconKey = k),
+                          child: Container(
+                            padding: const EdgeInsets.all(9),
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? Color(colorVal).withValues(alpha: 0.18)
+                                  : null,
+                              border: Border.all(
+                                color: selected
+                                    ? Color(colorVal)
+                                    : Colors.grey.withValues(alpha: 0.3),
+                                width: selected ? 1.8 : 1,
+                              ),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(
+                              AppTheme.categoryIcon(k),
+                              size: 21,
+                              color: selected ? Color(colorVal) : null,
+                            ),
+                          ),
                         ),
-                        child: Icon(
-                          AppTheme.categoryIcon(k),
-                          size: 20,
-                          color: selected ? Color(colorVal) : null,
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Color',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: AppTheme.availableColorValues.map((c) {
+                      final selected = colorVal == c;
+                      return GestureDetector(
+                        onTap: () => setModalState(() => colorVal = c),
+                        child: Container(
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: selected
+                                ? Border.all(
+                                    color: Theme.of(ctx).colorScheme.onSurface,
+                                    width: 2,
+                                  )
+                                : null,
+                          ),
+                          child: CircleAvatar(
+                            radius: 14,
+                            backgroundColor: Color(c),
+                            child: selected
+                                ? const Icon(Icons.check,
+                                    size: 16, color: Colors.white)
+                                : null,
+                          ),
                         ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 14),
-                const Text('Color'),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  children: AppTheme.availableColorValues.map((c) {
-                    final selected = colorVal == c;
-                    return GestureDetector(
-                      onTap: () => setModalState(() => colorVal = c),
-                      child: CircleAvatar(
-                        radius: 14,
-                        backgroundColor: Color(c),
-                        child: selected
-                            ? const Icon(Icons.check, size: 16, color: Colors.white)
-                            : null,
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ],
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ),
             ),
           ),
           actions: [
@@ -346,14 +395,23 @@ class SettingsScreen extends StatelessWidget {
             FilledButton(
               onPressed: () async {
                 if (nameCtrl.text.trim().isEmpty) return;
-                await controller.addCustomCategory(
-                  name: nameCtrl.text.trim(),
-                  iconKey: iconKey,
-                  colorValue: colorVal,
-                );
+                if (isEditing) {
+                  await controller.updateCategory(
+                    categoryId: existing.id,
+                    name: nameCtrl.text.trim(),
+                    iconKey: iconKey,
+                    colorValue: colorVal,
+                  );
+                } else {
+                  await controller.addCustomCategory(
+                    name: nameCtrl.text.trim(),
+                    iconKey: iconKey,
+                    colorValue: colorVal,
+                  );
+                }
                 if (ctx.mounted) Navigator.pop(ctx);
               },
-              child: const Text('Create'),
+              child: Text(isEditing ? 'Save' : 'Create'),
             ),
           ],
         ),
@@ -480,15 +538,26 @@ class SettingsScreen extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Credential Categories',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: theme.colorScheme.primary,
-                      ),
+                    Row(
+                      children: [
+                        Text(
+                          'Credential Categories',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '(drag ⋮⋮ to reorder)',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                     ),
                     TextButton.icon(
-                      onPressed: () => _showAddCategoryDialog(context),
+                      onPressed: () => _showCategoryDialog(context),
                       icon: const Icon(Icons.add_rounded, size: 18),
                       label: const Text('Add Category'),
                     ),
@@ -496,30 +565,83 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Card(
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < categories.length; i++) ...[
-                        if (i > 0) const Divider(height: 1),
-                        ListTile(
-                          leading: Icon(
-                            AppTheme.categoryIcon(categories[i].iconKey),
-                            color: Color(categories[i].colorValue),
-                          ),
-                          title: Text(categories[i].name),
-                          trailing: categories[i].isBuiltIn
-                              ? const Chip(
-                                  label: Text('Built-in'),
-                                  visualDensity: VisualDensity.compact,
-                                )
-                              : IconButton(
-                                  tooltip: 'Delete custom category',
-                                  icon: const Icon(Icons.delete_outline_rounded),
-                                  onPressed: () => controller
-                                      .deleteCustomCategory(categories[i].id),
+                  clipBehavior: Clip.antiAlias,
+                  child: ReorderableListView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    buildDefaultDragHandles: false,
+                    itemCount: categories.length,
+                    onReorderItem: (oldIndex, newIndex) {
+                      if (oldIndex == newIndex) return;
+                      final ids = categories.map((c) => c.id).toList();
+                      final moved = ids.removeAt(oldIndex);
+                      ids.insert(newIndex, moved);
+                      controller.reorderCategories(ids);
+                    },
+                    itemBuilder: (context, i) {
+                      final cat = categories[i];
+                      return Column(
+                        key: ValueKey(cat.id),
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (i > 0) const Divider(height: 1),
+                          ListTile(
+                            leading: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                ReorderableDragStartListener(
+                                  index: i,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(right: 10),
+                                    child: Icon(
+                                      Icons.drag_indicator_rounded,
+                                      size: 20,
+                                      color: theme.colorScheme.onSurfaceVariant
+                                          .withValues(alpha: 0.65),
+                                    ),
+                                  ),
                                 ),
-                        ),
-                      ],
-                    ],
+                                Icon(
+                                  AppTheme.categoryIcon(cat.iconKey),
+                                  color: Color(cat.colorValue),
+                                ),
+                              ],
+                            ),
+                            title: Text(cat.name),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  tooltip: 'Edit icon / color',
+                                  icon: const Icon(
+                                    Icons.edit_outlined,
+                                    size: 20,
+                                  ),
+                                  onPressed: () => _showCategoryDialog(
+                                    context,
+                                    existing: cat,
+                                  ),
+                                ),
+                                if (cat.isBuiltIn)
+                                  const Chip(
+                                    label: Text('Built-in'),
+                                    visualDensity: VisualDensity.compact,
+                                  )
+                                else
+                                  IconButton(
+                                    tooltip: 'Delete custom category',
+                                    icon: const Icon(
+                                      Icons.delete_outline_rounded,
+                                    ),
+                                    onPressed: () =>
+                                        controller.deleteCustomCategory(cat.id),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      );
+                    },
                   ),
                 ),
 

@@ -346,6 +346,12 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
       return true;
     }).toList()
       ..sort((a, b) {
+        final aHas = a.sortOrder > 0;
+        final bHas = b.sortOrder > 0;
+        if (aHas && bHas && a.sortOrder != b.sortOrder) {
+          return a.sortOrder.compareTo(b.sortOrder);
+        }
+        if (aHas != bHas) return aHas ? -1 : 1;
         if (a.isFavorite != b.isFavorite) return a.isFavorite ? -1 : 1;
         return b.updatedAt.compareTo(a.updatedAt);
       });
@@ -471,89 +477,149 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
                     ),
                   ),
                 )
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 96),
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
-                    final entry = filtered[index];
-                    final cat = catMap[entry.categoryId] ??
-                        VaultCategory.builtInDefaults().last;
-                    final previewField = entry.fields.firstWhere(
-                      (f) => !f.isSecret && f.value.isNotEmpty,
-                      orElse: () => entry.fields.isNotEmpty
-                          ? entry.fields.first
-                          : const CredentialField(
-                              id: '', label: '', value: ''),
-                    );
-                    final subtitleText = entry.subtitle.isNotEmpty
-                        ? entry.subtitle
-                        : (previewField.isSecret
-                            ? '${previewField.label}: ••••••••'
-                            : previewField.value);
-
-                    return Card(
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        leading: Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color:
-                                Color(cat.colorValue).withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(12),
+              : (_query.isEmpty
+                  ? ReorderableListView.builder(
+                      buildDefaultDragHandles: false,
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 96),
+                      itemCount: filtered.length,
+                      onReorderItem: (oldIndex, newIndex) {
+                        if (oldIndex == newIndex) return;
+                        final ids = filtered.map((e) => e.id).toList();
+                        final moved = ids.removeAt(oldIndex);
+                        ids.insert(newIndex, moved);
+                        widget.controller.reorderEntries(ids);
+                      },
+                      itemBuilder: (context, index) {
+                        final entry = filtered[index];
+                        final cat = catMap[entry.categoryId] ??
+                            VaultCategory.builtInDefaults().last;
+                        return Padding(
+                          key: ValueKey(entry.id),
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: _buildCredentialCard(
+                            context: context,
+                            entry: entry,
+                            cat: cat,
+                            dragIndex: index,
                           ),
-                          child: Icon(
-                            AppTheme.categoryIcon(cat.iconKey),
-                            color: Color(cat.colorValue),
-                          ),
-                        ),
-                        title: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                entry.title,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            if (entry.isFavorite)
-                              const Icon(
-                                Icons.star_rounded,
-                                size: 18,
-                                color: Colors.amber,
-                              ),
-                          ],
-                        ),
-                        subtitle: Text(
-                          subtitleText.isEmpty ? cat.name : subtitleText,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        trailing: const Icon(Icons.chevron_right_rounded),
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => CredentialDetailScreen(
-                              controller: widget.controller,
-                              entryId: entry.id,
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
+                        );
+                      },
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 96),
+                      itemCount: filtered.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
+                      itemBuilder: (context, index) {
+                        final entry = filtered[index];
+                        final cat = catMap[entry.categoryId] ??
+                            VaultCategory.builtInDefaults().last;
+                        return _buildCredentialCard(
+                          context: context,
+                          entry: entry,
+                          cat: cat,
+                          dragIndex: null,
+                        );
+                      },
+                    )),
         ),
       ],
+    );
+  }
+
+  Widget _buildCredentialCard({
+    required BuildContext context,
+    required CredentialEntry entry,
+    required VaultCategory cat,
+    required int? dragIndex,
+  }) {
+    final previewField = entry.fields.firstWhere(
+      (f) => !f.isSecret && f.value.isNotEmpty,
+      orElse: () => entry.fields.isNotEmpty
+          ? entry.fields.first
+          : const CredentialField(id: '', label: '', value: ''),
+    );
+    final subtitleText = entry.subtitle.isNotEmpty
+        ? entry.subtitle
+        : (previewField.isSecret
+            ? '${previewField.label}: ••••••••'
+            : previewField.value);
+
+    return Card(
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 8,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        leading: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (dragIndex != null)
+              ReorderableDragStartListener(
+                index: dragIndex,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Icon(
+                    Icons.drag_indicator_rounded,
+                    size: 20,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .onSurfaceVariant
+                        .withValues(alpha: 0.6),
+                  ),
+                ),
+              ),
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: Color(cat.colorValue).withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                AppTheme.categoryIcon(cat.iconKey),
+                color: Color(cat.colorValue),
+              ),
+            ),
+          ],
+        ),
+        title: Row(
+          children: [
+            Expanded(
+              child: Text(
+                entry.title,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (entry.isFavorite)
+              const Icon(
+                Icons.star_rounded,
+                size: 18,
+                color: Colors.amber,
+              ),
+          ],
+        ),
+        subtitle: Text(
+          subtitleText.isEmpty ? cat.name : subtitleText,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => CredentialDetailScreen(
+              controller: widget.controller,
+              entryId: entry.id,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -16,6 +16,7 @@ class VaultCategory {
   final String iconKey;
   final int colorValue;
   final bool isBuiltIn;
+  final int sortOrder;
   final DateTime updatedAt;
   final DateTime? deletedAt;
 
@@ -25,6 +26,7 @@ class VaultCategory {
     required this.iconKey,
     required this.colorValue,
     this.isBuiltIn = false,
+    this.sortOrder = 0,
     required this.updatedAt,
     this.deletedAt,
   });
@@ -35,6 +37,7 @@ class VaultCategory {
     String? name,
     String? iconKey,
     int? colorValue,
+    int? sortOrder,
     DateTime? updatedAt,
     DateTime? deletedAt,
     bool clearDeletedAt = false,
@@ -45,6 +48,7 @@ class VaultCategory {
       iconKey: iconKey ?? this.iconKey,
       colorValue: colorValue ?? this.colorValue,
       isBuiltIn: isBuiltIn,
+      sortOrder: sortOrder ?? this.sortOrder,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
     );
@@ -56,6 +60,7 @@ class VaultCategory {
         'iconKey': iconKey,
         'colorValue': colorValue,
         'isBuiltIn': isBuiltIn,
+        'sortOrder': sortOrder,
         'updatedAt': updatedAt.toUtc().toIso8601String(),
         'deletedAt': deletedAt?.toUtc().toIso8601String(),
       };
@@ -66,6 +71,7 @@ class VaultCategory {
         iconKey: (json['iconKey'] as String?) ?? 'folder',
         colorValue: (json['colorValue'] as int?) ?? 0xFF0B2C5D,
         isBuiltIn: (json['isBuiltIn'] as bool?) ?? false,
+        sortOrder: (json['sortOrder'] as int?) ?? 0,
         updatedAt: DateTime.parse(json['updatedAt'] as String).toUtc(),
         deletedAt: json['deletedAt'] != null
             ? DateTime.parse(json['deletedAt'] as String).toUtc()
@@ -85,6 +91,7 @@ class VaultCategory {
         iconKey: 'account_balance',
         colorValue: 0xFF0B2C5D,
         isBuiltIn: true,
+        sortOrder: 0,
         updatedAt: epoch,
       ),
       VaultCategory(
@@ -93,6 +100,7 @@ class VaultCategory {
         iconKey: 'email',
         colorValue: 0xFF0F766E,
         isBuiltIn: true,
+        sortOrder: 1,
         updatedAt: epoch,
       ),
       VaultCategory(
@@ -101,6 +109,7 @@ class VaultCategory {
         iconKey: 'lock',
         colorValue: 0xFF475569,
         isBuiltIn: true,
+        sortOrder: 2,
         updatedAt: epoch,
       ),
     ];
@@ -298,6 +307,7 @@ class CredentialEntry {
   final List<CredentialField> fields;
   final String notes;
   final bool isFavorite;
+  final int sortOrder;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -312,6 +322,7 @@ class CredentialEntry {
     required this.fields,
     this.notes = '',
     this.isFavorite = false,
+    this.sortOrder = 0,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -352,6 +363,7 @@ class CredentialEntry {
     List<CredentialField>? fields,
     String? notes,
     bool? isFavorite,
+    int? sortOrder,
     DateTime? createdAt,
     DateTime? updatedAt,
     DateTime? deletedAt,
@@ -367,6 +379,7 @@ class CredentialEntry {
       fields: fields ?? this.fields,
       notes: notes ?? this.notes,
       isFavorite: isFavorite ?? this.isFavorite,
+      sortOrder: sortOrder ?? this.sortOrder,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
@@ -407,6 +420,7 @@ class CredentialEntry {
         'fields': fields.map((f) => f.toJson()).toList(),
         'notes': notes,
         'isFavorite': isFavorite,
+        'sortOrder': sortOrder,
         'createdAt': createdAt.toUtc().toIso8601String(),
         'updatedAt': updatedAt.toUtc().toIso8601String(),
         'deletedAt': deletedAt?.toUtc().toIso8601String(),
@@ -425,6 +439,7 @@ class CredentialEntry {
             .toList(),
         notes: (json['notes'] as String?) ?? '',
         isFavorite: (json['isFavorite'] as bool?) ?? false,
+        sortOrder: (json['sortOrder'] as int?) ?? 0,
         createdAt: DateTime.parse(json['createdAt'] as String).toUtc(),
         updatedAt: DateTime.parse(json['updatedAt'] as String).toUtc(),
         deletedAt: json['deletedAt'] != null
@@ -463,7 +478,12 @@ class VaultData {
   }
 
   List<VaultCategory> get activeCategories =>
-      categories.where((c) => !c.isDeleted).toList();
+      categories.where((c) => !c.isDeleted).toList()
+        ..sort((a, b) {
+          final cmp = a.sortOrder.compareTo(b.sortOrder);
+          if (cmp != 0) return cmp;
+          return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        });
 
   List<CredentialEntry> get activeEntries =>
       entries.where((e) => !e.isDeleted).toList();

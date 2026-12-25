@@ -150,38 +150,161 @@ class AppTheme {
         return Icons.wifi_lock_rounded;
       case 'work':
         return Icons.work_rounded;
+      case 'business':
+        return Icons.business_rounded;
+      case 'apartment':
+        return Icons.apartment_rounded;
+      case 'badge':
+        return Icons.badge_rounded;
+      case 'groups':
+        return Icons.groups_rounded;
+      case 'forum':
+        return Icons.forum_rounded;
+      case 'share':
+        return Icons.share_rounded;
+      case 'code':
+        return Icons.code_rounded;
+      case 'terminal':
+        return Icons.terminal_rounded;
+      case 'school':
+        return Icons.school_rounded;
+      case 'rocket':
+        return Icons.rocket_launch_rounded;
+      case 'devices':
+        return Icons.devices_rounded;
+      case 'laptop':
+        return Icons.laptop_mac_rounded;
+      case 'smartphone':
+        return Icons.smartphone_rounded;
+      case 'router':
+        return Icons.router_rounded;
+      case 'cloud':
+        return Icons.cloud_rounded;
+      case 'shopping':
+        return Icons.shopping_bag_rounded;
       case 'public':
         return Icons.public_rounded;
       case 'shield':
         return Icons.shield_rounded;
       case 'folder':
         return Icons.folder_rounded;
+      case 'star':
+        return Icons.star_rounded;
       default:
         return Icons.lock_rounded;
     }
   }
 
+  static String categoryIconLabel(String key) {
+    switch (key) {
+      case 'account_balance':
+        return 'Bank';
+      case 'email':
+        return 'Email';
+      case 'credit_card':
+        return 'Card';
+      case 'vpn_key':
+        return 'Key';
+      case 'wifi':
+        return 'Wi-Fi';
+      case 'work':
+        return 'Work';
+      case 'business':
+        return 'Office';
+      case 'apartment':
+        return 'Company / Office';
+      case 'badge':
+        return 'ID / Badge';
+      case 'groups':
+        return 'Social Media';
+      case 'forum':
+        return 'Chat / Social';
+      case 'share':
+        return 'Social Network';
+      case 'code':
+        return 'Tech / Code';
+      case 'terminal':
+        return 'Dev / Terminal';
+      case 'school':
+        return 'Learning / Career';
+      case 'rocket':
+        return 'Career / Projects';
+      case 'devices':
+        return 'My Devices';
+      case 'laptop':
+        return 'Laptop / PC';
+      case 'smartphone':
+        return 'Mobile Phone';
+      case 'router':
+        return 'Router / Network';
+      case 'cloud':
+        return 'Cloud';
+      case 'shopping':
+        return 'Shopping';
+      case 'public':
+        return 'Web / Accounts';
+      case 'shield':
+        return 'Security';
+      case 'folder':
+        return 'Folder';
+      case 'star':
+        return 'Star';
+      default:
+        return 'Lock';
+    }
+  }
+
   static const List<String> availableIconKeys = [
-    'lock',
-    'account_balance',
-    'email',
-    'credit_card',
-    'vpn_key',
-    'wifi',
-    'work',
+    // Social Media
+    'groups',
+    'forum',
+    'share',
     'public',
+    // Career & Tech
+    'code',
+    'terminal',
+    'school',
+    'rocket',
+    // My Devices
+    'devices',
+    'laptop',
+    'smartphone',
+    'router',
+    'wifi',
+    // Work & Office
+    'work',
+    'business',
+    'apartment',
+    'badge',
+    // Finance, Security & General
+    'account_balance',
+    'credit_card',
+    'email',
+    'vpn_key',
+    'cloud',
+    'shopping',
     'shield',
+    'lock',
     'folder',
+    'star',
   ];
 
   static const List<int> availableColorValues = [
-    0xFF0B2C5D,
-    0xFF0F766E,
-    0xFF475569,
-    0xFF7C3AED,
-    0xFFB45309,
-    0xFFBE123C,
-    0xFF0369A1,
-    0xFF15803D,
+    0xFF0B2C5D, // Deep Navy
+    0xFF2563EB, // Royal Blue
+    0xFF0284C7, // Sky Blue
+    0xFF0891B2, // Cyan
+    0xFF0F766E, // Teal
+    0xFF059669, // Emerald
+    0xFF15803D, // Forest Green
+    0xFF65A30D, // Lime
+    0xFFD97706, // Amber
+    0xFFEA580C, // Orange
+    0xFFDC2626, // Red
+    0xFFE11D48, // Rose
+    0xFFDB2777, // Pink
+    0xFF7C3AED, // Purple
+    0xFF4F46E5, // Indigo
+    0xFF475569, // Slate
   ];
 }

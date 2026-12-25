@@ -317,6 +317,34 @@ void main() {
       );
       expect(dec.activeEntries.first.history.length, 2);
     });
+
+    test('propagates drag-reordered sortOrder cleanly without conflict copies',
+        () {
+      final t1 = DateTime.utc(2026, 12, 20, 10, 0);
+      final t2 = DateTime.utc(2026, 12, 20, 11, 0);
+      final eLocal = CredentialEntry(
+        id: 'sort-1',
+        categoryId: VaultCategory.bankId,
+        title: 'My Bank',
+        fields: const [],
+        sortOrder: 2,
+        createdAt: t1,
+        updatedAt: t1,
+      );
+      final eRemoteReordered = eLocal.copyWith(
+        sortOrder: 1,
+        updatedAt: t2,
+        revision: 2,
+      );
+
+      final res = VaultMerger.merge(
+        local: VaultData.empty().copyWith(entries: [eLocal]),
+        remote: VaultData.empty().copyWith(entries: [eRemoteReordered]),
+      );
+      expect(res.localChanged, isTrue);
+      expect(res.conflictCopiesCreated, 0);
+      expect(res.merged.activeEntries.first.sortOrder, 1);
+    });
   });
 
   if (Platform.isWindows) {

@@ -84,9 +84,15 @@ class VaultMerger {
         addedFromRemote++;
         localChanged = true;
       } else if (lEntry.hasSameContentAs(rEntry)) {
-        // Identical content; keep newer timestamp/revision metadata
+        // Identical content; propagate newer sortOrder/timestamp metadata
         if (rEntry.updatedAt.isAfter(lEntry.updatedAt)) {
           mergedEntries[rEntry.id] = rEntry;
+          if (rEntry.sortOrder != lEntry.sortOrder) {
+            localChanged = true;
+          }
+        } else if (lEntry.updatedAt.isAfter(rEntry.updatedAt) &&
+            lEntry.sortOrder != rEntry.sortOrder) {
+          remoteNeedsUpdate = true;
         }
       } else {
         // Both exist and content differs.

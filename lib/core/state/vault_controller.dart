@@ -283,9 +283,74 @@ class VaultController extends ChangeNotifier {
         history: updatedHistory,
       );
     } else {
-      list.add(entry.copyWith(createdAt: now, updatedAt: now, revision: 1));
+      // Place newly added credentials at the top (smallest sortOrder - 1) or 0
+      final active = list.where((e) => !e.isDeleted).toList();
+      final nextOrder = active.isEmpty
+          ? 1
+          : active
+                  .map((e) => e.sortOrder)
+                  .reduce((a, b) => a > b ? a : b) +
+              1;
+      list.add(entry.copyWith(
+        sortOrder: nextOrder,
+        createdAt: now,
+        updatedAt: now,
+        revision: 1,
+      ));
     }
     await _persistAndTriggerSync(_vault!.copyWith(entries: list, updatedAt: now));
+  }
+
+  /// Reorders a visible subset (or full list) of credentials while preserving
+  /// relative sort order of all other entries and syncing across devices.
+  Future<void> reorderEntries(List<String> orderedVisibleIds) async {
+    if (!_isUnlocked || _vault == null || _activePassphrase == null) return;
+    if (orderedVisibleIds.length < 2) return;
+
+    final now = DateTime.now().toUtc();
+    // Normalize any legacy entries with sortOrder == 0 so every active entry
+    // has a distinct positive slot first.
+    final activeSorted = _vault!.activeEntries
+      ..sort((a, b) {
+        final aHas = a.sortOrder > 0;
+        final bHas = b.sortOrder > 0;
+        if (aHas && bHas && a.sortOrder != b.sortOrder) {
+          return a.sortOrder.compareTo(b.sortOrder);
+        }
+        if (a.isFavorite != b.isFavorite) return a.isFavorite ? -1 : 1;
+        return b.updatedAt.compareTo(a.updatedAt);
+      });
+
+    final orderById = <String, int>{};
+    for (var i = 0; i < activeSorted.length; i++) {
+      orderById[activeSorted[i].id] = i + 1;
+    }
+
+    // Collect the slots belonging to the visible subset and reassign in new order
+    final subsetSlots = orderedVisibleIds
+        .map((id) => orderById[id] ?? 0)
+        .where((s) => s > 0)
+        .toList()
+      ..sort();
+
+    if (subsetSlots.length != orderedVisibleIds.length) return;
+    for (var i = 0; i < orderedVisibleIds.length; i++) {
+      orderById[orderedVisibleIds[i]] = subsetSlots[i];
+    }
+
+    final updatedList = _vault!.entries.map((e) {
+      final nextOrder = orderById[e.id];
+      if (nextOrder == null || nextOrder == e.sortOrder) return e;
+      return e.copyWith(
+        sortOrder: nextOrder,
+        updatedAt: now,
+        revision: e.revision + 1,
+      );
+    }).toList();
+
+    await _persistAndTriggerSync(
+      _vault!.copyWith(entries: updatedList, updatedAt: now),
+    );
   }
 
   /// Restores a previous version snapshot from an entry's history (preserving
@@ -359,17 +424,64 @@ class VaultController extends ChangeNotifier {
   }) async {
     if (!_isUnlocked || _vault == null || _activePassphrase == null) return;
     final now = DateTime.now().toUtc();
+    final activeCats = _vault!.activeCategories;
+    final nextOrder = activeCats.isEmpty
+        ? 0
+        : activeCats
+                .map((c) => c.sortOrder)
+                .reduce((a, b) => a > b ? a : b) +
+            1;
     final cat = VaultCategory(
       id: 'cat_${_uuid.v4().substring(0, 8)}',
       name: name.trim(),
       iconKey: iconKey,
       colorValue: colorValue,
       isBuiltIn: false,
+      sortOrder: nextOrder,
       updatedAt: now,
     );
     final list = List<VaultCategory>.from(_vault!.categories)..add(cat);
     await _persistAndTriggerSync(
       _vault!.copyWith(categories: list, updatedAt: now),
+    );
+  }
+
+  Future<void> updateCategory({
+    required String categoryId,
+    required String name,
+    required String iconKey,
+    required int colorValue,
+  }) async {
+    if (!_isUnlocked || _vault == null || _activePassphrase == null) return;
+    final now = DateTime.now().toUtc();
+    final updatedCats = _vault!.categories.map((c) {
+      if (c.id != categoryId) return c;
+      return c.copyWith(
+        name: c.isBuiltIn ? c.name : name.trim(),
+        iconKey: iconKey,
+        colorValue: colorValue,
+        updatedAt: now,
+      );
+    }).toList();
+    await _persistAndTriggerSync(
+      _vault!.copyWith(categories: updatedCats, updatedAt: now),
+    );
+  }
+
+  Future<void> reorderCategories(List<String> orderedCategoryIds) async {
+    if (!_isUnlocked || _vault == null || _activePassphrase == null) return;
+    final now = DateTime.now().toUtc();
+    final orderMap = <String, int>{};
+    for (var i = 0; i < orderedCategoryIds.length; i++) {
+      orderMap[orderedCategoryIds[i]] = i;
+    }
+    final updatedCats = _vault!.categories.map((c) {
+      final nextOrder = orderMap[c.id];
+      if (nextOrder == null || nextOrder == c.sortOrder) return c;
+      return c.copyWith(sortOrder: nextOrder, updatedAt: now);
+    }).toList();
+    await _persistAndTriggerSync(
+      _vault!.copyWith(categories: updatedCats, updatedAt: now),
     );
   }
 
