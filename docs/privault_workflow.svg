@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 410" width="100%" role="img" aria-label="Privault Encrypted Cross-Platform Sync and Backup Workflow">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#09101D"/>
+      <stop offset="100%" stop-color="#101D35"/>
+    </linearGradient>
+    <linearGradient id="navyGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B2C5D"/>
+      <stop offset="100%" stop-color="#1D4E89"/>
+    </linearGradient>
+    <style>
+      .t-sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; }
+      .t-mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+      .card { fill: #121E36; stroke: #233659; stroke-width: 1.5; }
+      .subcard { fill: #0C1528; stroke: #1E2F50; stroke-width: 1.2; }
+      .dash-lan { stroke: #10B981; stroke-width: 2.2; stroke-dasharray: 6 6; fill: none; animation: dashFlow 1.2s linear infinite; }
+      .dash-cloud { stroke: #3B82F6; stroke-width: 2; stroke-dasharray: 6 6; fill: none; animation: dashFlow 1.6s linear infinite; }
+      .dash-usb { stroke: #F59E0B; stroke-width: 2.2; stroke-dasharray: 6 6; fill: none; animation: dashFlow 1.3s linear infinite; }
+      .pulse { transform-origin: center; animation: pulseFade 2.2s ease-out infinite; }
+      .pkt-lan { animation: moveLan 2.6s ease-in-out infinite; }
+      .pkt-drive { animation: moveDrive 3.2s ease-in-out infinite; }
+      .pkt-usb { animation: moveUsb 2.4s ease-in-out infinite; }
+
+      @keyframes dashFlow {
+        to { stroke-dashoffset: -24; }
+      }
+      @keyframes pulseFade {
+        0% { opacity: 0.9; transform: scale(0.92); }
+        70%, 100% { opacity: 0; transform: scale(1.22); }
+      }
+      @keyframes moveLan {
+        0% { transform: translateX(0px); opacity: 0; }
+        15%, 85% { opacity: 1; }
+        100% { transform: translateX(176px); opacity: 0; }
+      }
+      @keyframes moveDrive {
+        0% { transform: translateY(0px); opacity: 0; }
+        20%, 80% { opacity: 1; }
+        100% { transform: translateY(42px); opacity: 0; }
+      }
+      @keyframes moveUsb {
+        0% { transform: translateX(0px); opacity: 0; }
+        15%, 85% { opacity: 1; }
+        100% { transform: translateX(108px); opacity: 0; }
+      }
+    </style>
+  </defs>
+
+  <!-- Background -->
+  <rect width="960" height="410" rx="20" fill="url(#bgGrad)"/>
+
+  <!-- Header -->
+  <g transform="translate(28, 22)">
+    <rect width="42" height="42" rx="11" fill="url(#navyGrad)"/>
+    <path d="M21 9l9 3.5v7.5c0 5.5-3.8 9.8-9 12-5.2-2.2-9-6.5-9-12v-7.5L21 9z" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+    <path d="M17.2 21.2l2.6 2.6 5.2-5.2" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="56" y="19" class="t-sans" fill="#F8FAFC" font-size="18" font-weight="700">Privault — Encrypted Cross-Platform Workflow</text>
+    <text x="56" y="37" class="t-sans" fill="#94A3B8" font-size="12">Offline-First Vault · Argon2id + AES-256-GCM · Hybrid Wi-Fi &amp; Google Drive Sync · One-Way External USB Backup</text>
+    <rect x="742" y="8" width="162" height="26" rx="13" fill="#0F2A4D" stroke="#2563EB" stroke-width="1"/>
+    <text x="823" y="25" text-anchor="middle" class="t-mono" fill="#93C5FD" font-size="11.5" font-weight="600">PVLT v1 · AES-256-GCM</text>
+  </g>
+
+  <!-- LEFT: Android Phone Card -->
+  <g transform="translate(28, 86)">
+    <rect width="265" height="214" rx="16" class="card"/>
+    <text x="18" y="28" class="t-sans" fill="#F8FAFC" font-size="14" font-weight="700">Android Phone</text>
+    <rect x="172" y="12" width="76" height="22" rx="11" fill="#064E3B"/>
+    <text x="210" y="27" text-anchor="middle" class="t-sans" fill="#34D399" font-size="11" font-weight="600">Fingerprint</text>
+
+    <!-- Biometric badge -->
+    <rect x="16" y="42" width="233" height="36" rx="9" class="subcard"/>
+    <circle cx="36" cy="60" r="11" fill="#0B2C5D" stroke="#60A5FA" stroke-width="1.5"/>
+    <text x="36" y="64" text-anchor="middle" class="t-sans" fill="#FFFFFF" font-size="11" font-weight="700">✓</text>
+    <text x="56" y="57" class="t-sans" fill="#E2E8F0" font-size="11.5" font-weight="600">Android Keystore + FLAG_SECURE</text>
+    <text x="56" y="71" class="t-sans" fill="#94A3B8" font-size="10.5">Opens straight into ★ Favorites</text>
+
+    <!-- Dummy Entries -->
+    <rect x="16" y="88" width="233" height="34" rx="8" class="subcard"/>
+    <text x="28" y="103" class="t-sans" fill="#F8FAFC" font-size="11.5" font-weight="600">⋮⋮  Apex Bank Checking</text>
+    <text x="28" y="116" class="t-mono" fill="#94A3B8" font-size="10">Acct: ••••••4821 · ★ Favorite</text>
+
+    <rect x="16" y="129" width="233" height="34" rx="8" class="subcard"/>
+    <text x="28" y="144" class="t-sans" fill="#F8FAFC" font-size="11.5" font-weight="600">⋮⋮  Personal Gmail</text>
+    <text x="28" y="157" class="t-mono" fill="#94A3B8" font-size="10">alex.demo@gmail.com · 🕒 History</text>
+
+    <rect x="16" y="170" width="233" height="30" rx="8" fill="#0F2A4D" stroke="#2563EB" stroke-width="1"/>
+    <text x="132" y="189" text-anchor="middle" class="t-sans" fill="#93C5FD" font-size="11" font-weight="600">+ Drag to Reorder · 10-Version Undo</text>
+  </g>
+
+  <!-- MIDDLE TOP: Option A LAN Direct Sync -->
+  <g transform="translate(302, 100)">
+    <text x="128" y="12" text-anchor="middle" class="t-sans" fill="#34D399" font-size="11.5" font-weight="700">1. Same Wi-Fi → Direct LAN Sync (Zero Cloud)</text>
+    <path d="M 8 30 L 248 30" class="dash-lan"/>
+    <polygon points="248,25 258,30 248,35" fill="#10B981"/>
+    <polygon points="8,25 -2,30 8,35" fill="#10B981"/>
+    <g class="pkt-lan">
+      <rect x="16" y="18" width="66" height="22" rx="6" fill="#0B2C5D" stroke="#34D399" stroke-width="1.2"/>
+      <text x="49" y="33" text-anchor="middle" class="t-mono" fill="#FFFFFF" font-size="10.5">.privault</text>
+    </g>
+    <text x="128" y="55" text-anchor="middle" class="t-mono" fill="#94A3B8" font-size="10.5">UDP 48721 · Mutual HMAC-SHA256 Auth</text>
+  </g>
+
+  <!-- MIDDLE BOTTOM: Option B Google Drive Fallback -->
+  <g transform="translate(332, 174)">
+    <rect width="196" height="126" rx="14" class="card" stroke="#2563EB"/>
+    <text x="98" y="24" text-anchor="middle" class="t-sans" fill="#60A5FA" font-size="12" font-weight="700">2. Google Drive Fallback</text>
+    <text x="98" y="40" text-anchor="middle" class="t-sans" fill="#94A3B8" font-size="10.5">When away or app closed</text>
+    <rect x="14" y="50" width="168" height="36" rx="8" class="subcard"/>
+    <text x="98" y="65" text-anchor="middle" class="t-mono" fill="#E2E8F0" font-size="10.5">appDataFolder/</text>
+    <text x="98" y="79" text-anchor="middle" class="t-mono" fill="#93C5FD" font-size="10.5">privault_cloud.privault</text>
+    <text x="98" y="102" text-anchor="middle" class="t-sans" fill="#94A3B8" font-size="10">Hidden scope · No Drive desktop app</text>
+    <text x="98" y="116" text-anchor="middle" class="t-sans" fill="#34D399" font-size="10" font-weight="600">Zero-Knowledge Ciphertext Only</text>
+  </g>
+  <!-- Drive connector curves -->
+  <path d="M 293 236 L 330 236" class="dash-cloud"/>
+  <path d="M 528 236 L 566 236" class="dash-cloud"/>
+
+  <!-- RIGHT: Windows Laptop Card -->
+  <g transform="translate(568, 86)">
+    <rect width="364" height="214" rx="16" class="card"/>
+    <text x="18" y="28" class="t-sans" fill="#F8FAFC" font-size="14" font-weight="700">Windows Laptop</text>
+    <rect x="256" y="12" width="92" height="22" rx="11" fill="#1E3A8A"/>
+    <text x="302" y="27" text-anchor="middle" class="t-sans" fill="#93C5FD" font-size="11" font-weight="600">PIN + DPAPI</text>
+
+    <!-- Desktop mini sidebar + list -->
+    <rect x="16" y="42" width="128" height="158" rx="9" class="subcard"/>
+    <rect x="24" y="52" width="112" height="22" rx="6" fill="#0B2C5D"/>
+    <text x="34" y="67" class="t-sans" fill="#FFFFFF" font-size="11" font-weight="600">★ Favorites (3)</text>
+    <text x="34" y="92" class="t-sans" fill="#CBD5E1" font-size="11">All Credentials (7)</text>
+    <text x="34" y="114" class="t-sans" fill="#94A3B8" font-size="11">• Bank Info</text>
+    <text x="34" y="132" class="t-sans" fill="#94A3B8" font-size="11">• Email Credentials</text>
+    <text x="34" y="150" class="t-sans" fill="#94A3B8" font-size="11">• Social Media</text>
+    <text x="34" y="168" class="t-sans" fill="#94A3B8" font-size="11">• Career &amp; Tech</text>
+    <text x="34" y="186" class="t-sans" fill="#94A3B8" font-size="11">• My Devices</text>
+
+    <rect x="154" y="42" width="194" height="158" rx="9" class="subcard"/>
+    <text x="166" y="62" class="t-sans" fill="#F8FAFC" font-size="12" font-weight="700">GitHub Account</text>
+    <text x="166" y="77" class="t-sans" fill="#60A5FA" font-size="10.5">Career &amp; Tech · Latest Merged</text>
+    <line x1="166" y1="86" x2="336" y2="86" stroke="#1E2F50"/>
+    <text x="166" y="103" class="t-sans" fill="#94A3B8" font-size="10.5">Username</text>
+    <text x="234" y="103" class="t-mono" fill="#E2E8F0" font-size="10.5">alex_dev_demo</text>
+    <text x="166" y="123" class="t-sans" fill="#94A3B8" font-size="10.5">Password</text>
+    <text x="234" y="123" class="t-mono" fill="#E2E8F0" font-size="10.5">••••••••••••</text>
+    <text x="166" y="143" class="t-sans" fill="#94A3B8" font-size="10.5">Clipboard</text>
+    <text x="234" y="143" class="t-sans" fill="#34D399" font-size="10.5">Auto-clears 30s</text>
+    <rect x="166" y="160" width="170" height="28" rx="7" fill="#064E3B"/>
+    <text x="251" y="178" text-anchor="middle" class="t-sans" fill="#34D399" font-size="10.5" font-weight="600">✓ Offline-Safe · Conflict-Safe</text>
+  </g>
+
+  <!-- BOTTOM BAR: One-Way External USB Backup + Version History/Trash -->
+  <g transform="translate(28, 316)">
+    <rect width="904" height="72" rx="14" class="card"/>
+
+    <!-- Left half: One-way External Storage -->
+    <text x="18" y="28" class="t-sans" fill="#F59E0B" font-size="12.5" font-weight="700">3. External HDD / USB-OTG (Strict One-Way Push)</text>
+    <text x="18" y="48" class="t-sans" fill="#94A3B8" font-size="11.5">Plug in paired drive → verified via .privault_drive UUID → atomic encrypted push</text>
+
+    <!-- Animated One-Way Arrow -->
+    <g transform="translate(458, 18)">
+      <path d="M 0 18 L 152 18" class="dash-usb"/>
+      <polygon points="152,13 164,18 152,23" fill="#F59E0B"/>
+      <g class="pkt-usb">
+        <rect x="4" y="6" width="54" height="22" rx="6" fill="#78350F" stroke="#F59E0B" stroke-width="1"/>
+        <text x="31" y="21" text-anchor="middle" class="t-mono" fill="#FEF3C7" font-size="10">USB ➔</text>
+      </g>
+    </g>
+
+    <!-- Right half: Encrypted Backup Files -->
+    <rect x="634" y="12" width="254" height="48" rx="10" class="subcard" stroke="#F59E0B"/>
+    <text x="648" y="31" class="t-mono" fill="#FEF3C7" font-size="11" font-weight="600">privault_backup.privault (+ .bak)</text>
+    <text x="648" y="48" class="t-sans" fill="#94A3B8" font-size="10.5">Decrypt only by uploading inside Privault</text>
+  </g>
+</svg>
