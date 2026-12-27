@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../core/crypto/vault_crypto.dart';
 import '../../core/models/vault_models.dart';
 import '../../core/storage/secure_storage_service.dart';
 import 'drive_sync_service.dart';
@@ -68,6 +69,7 @@ class SyncCoordinator extends ChangeNotifier {
   bool _syncInFlight = false;
   bool _isUnlocked = false;
   String? _passphrase;
+  LanAuthKeys? _lanKeys;
   VaultData Function()? _vaultProvider;
   Future<void> Function(VaultData merged)? _applyMergedVault;
 
@@ -79,11 +81,13 @@ class SyncCoordinator extends ChangeNotifier {
 
   Future<void> startSession({
     required String passphrase,
+    required LanAuthKeys lanKeys,
     required VaultData Function() vaultProvider,
     required Future<void> Function(VaultData merged) applyMergedVault,
   }) async {
     _isUnlocked = true;
     _passphrase = passphrase;
+    _lanKeys = lanKeys;
     _vaultProvider = vaultProvider;
     _applyMergedVault = applyMergedVault;
 
@@ -102,6 +106,7 @@ class SyncCoordinator extends ChangeNotifier {
     await lanSync.startListener(
       deviceId: deviceId,
       passphrase: passphrase,
+      lanKeys: lanKeys,
       vaultProvider: vaultProvider,
       lastSyncedProvider: () => _status.lastSyncedAt,
       onIncomingMerged: (mergeResult) async {
@@ -135,6 +140,7 @@ class SyncCoordinator extends ChangeNotifier {
   Future<void> stopSession() async {
     _isUnlocked = false;
     _passphrase = null;
+    _lanKeys = null;
     await _connectivitySub?.cancel();
     _connectivitySub = null;
     await lanSync.stopListener();
@@ -154,9 +160,12 @@ class SyncCoordinator extends ChangeNotifier {
   Future<void> syncNow() async {
     if (!_isUnlocked || _syncInFlight) return;
     final pass = _passphrase;
+    final lanKeys = _lanKeys;
     final getVault = _vaultProvider;
     final applyMerged = _applyMergedVault;
-    if (pass == null || getVault == null || applyMerged == null) return;
+    if (pass == null || lanKeys == null || getVault == null || applyMerged == null) {
+      return;
+    }
 
     _syncInFlight = true;
     try {
@@ -184,6 +193,7 @@ class SyncCoordinator extends ChangeNotifier {
       final lanResult = await lanSync.discoverAndSync(
         deviceId: deviceId,
         passphrase: pass,
+        lanKeys: lanKeys,
         localVault: getVault(),
         lastSyncedAt: lastSynced,
       );

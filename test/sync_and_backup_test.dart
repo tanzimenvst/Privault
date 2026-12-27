@@ -35,11 +35,16 @@ void main() {
 
       final windowsListener = LanSyncService();
       final androidClient = LanSyncService();
+      final lanKeys = await VaultCrypto.deriveLanAuthKeys(
+        passphrase,
+        kdf: KdfParams.testFast,
+      );
 
       try {
         await windowsListener.startListener(
           deviceId: 'windows-laptop-1',
           passphrase: passphrase,
+          lanKeys: lanKeys,
           vaultProvider: () => windowsVault,
           lastSyncedProvider: () => null,
           onIncomingMerged: (res) async {
@@ -55,6 +60,7 @@ void main() {
         final result = await androidClient.discoverAndSync(
           deviceId: 'android-phone-1',
           passphrase: passphrase,
+          lanKeys: lanKeys,
           localVault: androidVault,
           discoveryTimeout: const Duration(seconds: 3),
         );
@@ -82,11 +88,20 @@ void main() {
     test('rejects LAN peer using a different Master Passphrase', () async {
       final listener = LanSyncService();
       final intruder = LanSyncService();
+      final ownerKeys = await VaultCrypto.deriveLanAuthKeys(
+        'OwnerRealPassphrase!',
+        kdf: KdfParams.testFast,
+      );
+      final intruderKeys = await VaultCrypto.deriveLanAuthKeys(
+        'WrongPassphrase!',
+        kdf: KdfParams.testFast,
+      );
 
       try {
         await listener.startListener(
           deviceId: 'owner-laptop',
           passphrase: 'OwnerRealPassphrase!',
+          lanKeys: ownerKeys,
           vaultProvider: () => VaultData.empty(),
           lastSyncedProvider: () => null,
           onIncomingMerged: (_) async {},
@@ -95,6 +110,7 @@ void main() {
         final res = await intruder.discoverAndSync(
           deviceId: 'intruder-device',
           passphrase: 'WrongPassphrase!',
+          lanKeys: intruderKeys,
           localVault: VaultData.empty(),
           discoveryTimeout: const Duration(milliseconds: 1200),
         );

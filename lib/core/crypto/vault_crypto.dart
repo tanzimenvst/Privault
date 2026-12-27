@@ -50,6 +50,19 @@ class KdfParams {
   );
 }
 
+/// Argon2id-hardened LAN pairing & mutual-authentication keys cached in RAM
+/// during an unlocked session (prevents offline GPU brute-force of UDP discovery
+/// packets on shared Wi-Fi networks).
+class LanAuthKeys {
+  final String fingerprint;
+  final Uint8List authKey;
+
+  const LanAuthKeys({
+    required this.fingerprint,
+    required this.authKey,
+  });
+}
+
 /// Binary container format `.privault` (version 1):
 /// [0..3]   Magic bytes: "PVLT" (0x50 0x56 0x4C 0x54)
 /// [4]      Format version: 0x01
@@ -89,21 +102,46 @@ class VaultCrypto {
     return bytes[4] == formatVersion;
   }
 
-  /// Non-sensitive pairing fingerprint derived from Master Passphrase.
-  /// Used only to match two Privault devices on LAN (never reveals the passphrase).
-  static String deriveSyncFingerprint(String masterPassphrase) {
-    final digest = dart_crypto.sha256.convert(
-      utf8.encode('privault:lan-fingerprint:v1:$masterPassphrase'),
-    );
-    return digest.toString().substring(0, 16);
+  /// Derives Argon2id-hardened LAN pairing fingerprint & mutual HMAC auth key
+  /// inside a background Isolate (cached once on unlock; never weak SHA-256).
+  static Future<LanAuthKeys> deriveLanAuthKeys(
+    String masterPassphrase, {
+    KdfParams kdf = KdfParams.standard,
+  }) async {
+    return Isolate.run(() async {
+      final domainSalt = Uint8List.fromList(
+        dart_crypto.sha256.convert(utf8.encode('privault:lan-kdf-salt:v2')).bytes,
+      );
+      final argon2 = Argon2id(
+        parallelism: kdf.parallelism,
+        memory: kdf.memoryKiB,
+        iterations: kdf.iterations,
+        hashLength: 32,
+      );
+      final derived = await argon2.deriveKeyFromPassword(
+        password: masterPassphrase,
+        nonce: domainSalt,
+      );
+      final rootBytes = Uint8List.fromList(await derived.extractBytes());
+      final fpDigest = dart_crypto.Hmac(dart_crypto.sha256, rootBytes)
+          .convert(utf8.encode('lan-fingerprint'))
+          .toString()
+          .substring(0, 16);
+      final authKeyBytes = Uint8List.fromList(
+        dart_crypto.Hmac(dart_crypto.sha256, rootBytes)
+            .convert(utf8.encode('lan-auth-key'))
+            .bytes,
+      );
+      return LanAuthKeys(fingerprint: fpDigest, authKey: authKeyBytes);
+    });
   }
 
   /// Computes an HMAC-SHA256 authentication response for LAN peer challenge-response.
-  static String computeLanChallengeMac(String masterPassphrase, String challengeHex) {
-    final key = dart_crypto.sha256
-        .convert(utf8.encode('privault:lan-auth-key:v1:$masterPassphrase'))
-        .bytes;
-    final hmac = dart_crypto.Hmac(dart_crypto.sha256, key);
+  static String computeLanChallengeMac(
+    Uint8List lanAuthKey,
+    String challengeHex,
+  ) {
+    final hmac = dart_crypto.Hmac(dart_crypto.sha256, lanAuthKey);
     return hmac.convert(utf8.encode(challengeHex)).toString();
   }
 

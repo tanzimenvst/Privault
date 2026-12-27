@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../settings/settings_screen.dart';
 import '../sync/sync_backup_screen.dart';
 import '../sync/sync_coordinator.dart';
+import '../totp/authenticator_screen.dart';
 import 'credential_detail_screen.dart';
 import 'credential_editor_screen.dart';
 
@@ -19,7 +20,7 @@ class VaultHomeScreen extends StatefulWidget {
 }
 
 class _VaultHomeScreenState extends State<VaultHomeScreen> {
-  int _navIndex = 0; // 0 = Vault, 1 = Sync & USB, 2 = Settings
+  int _navIndex = 0; // 0 = Vault, 1 = 2FA Codes, 2 = Sync & USB, 3 = Settings
   String _selectedCategoryId = 'favorites'; // 'favorites' (default), 'all', or categoryId
   final _searchCtrl = TextEditingController();
   String _query = '';
@@ -73,7 +74,11 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
                 Text(
                   _navIndex == 0
                       ? 'Privault'
-                      : (_navIndex == 1 ? 'Sync & External Backup' : 'Settings'),
+                      : (_navIndex == 1
+                          ? '2FA Authenticator'
+                          : (_navIndex == 2
+                              ? 'Sync & External Backup'
+                              : 'Settings')),
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ],
@@ -116,6 +121,11 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
                       icon: Icon(Icons.shield_outlined),
                       selectedIcon: Icon(Icons.shield_rounded),
                       label: 'Vault',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.phonelink_lock_outlined),
+                      selectedIcon: Icon(Icons.phonelink_lock_rounded),
+                      label: '2FA',
                     ),
                     NavigationDestination(
                       icon: Icon(Icons.sync_outlined),
@@ -167,7 +177,7 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
 
     return InkWell(
       borderRadius: BorderRadius.circular(20),
-      onTap: () => setState(() => _navIndex = 1),
+      onTap: () => setState(() => _navIndex = 2),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
@@ -295,16 +305,28 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
             child: Divider(height: 1),
           ),
           sideItem(
-            icon: Icons.sync_lock_rounded,
-            label: 'Sync & External USB',
+            icon: Icons.phonelink_lock_rounded,
+            label: '2FA Authenticator',
+            count: allEntries
+                .expand((e) => e.fields)
+                .where((f) =>
+                    f.type == CredentialFieldType.totp &&
+                    f.value.trim().isNotEmpty)
+                .length,
             selected: _navIndex == 1,
             onTap: () => setState(() => _navIndex = 1),
           ),
           sideItem(
-            icon: Icons.settings_rounded,
-            label: 'Settings',
+            icon: Icons.sync_lock_rounded,
+            label: 'Sync & External USB',
             selected: _navIndex == 2,
             onTap: () => setState(() => _navIndex = 2),
+          ),
+          sideItem(
+            icon: Icons.settings_rounded,
+            label: 'Settings',
+            selected: _navIndex == 3,
+            onTap: () => setState(() => _navIndex = 3),
           ),
         ],
       ),
@@ -313,9 +335,12 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
 
   Widget _buildActiveBody(VaultData vault, {required bool isWide}) {
     if (_navIndex == 1) {
-      return SyncBackupScreen(controller: widget.controller);
+      return AuthenticatorScreen(controller: widget.controller);
     }
     if (_navIndex == 2) {
+      return SyncBackupScreen(controller: widget.controller);
+    }
+    if (_navIndex == 3) {
       return SettingsScreen(controller: widget.controller);
     }
     return _buildVaultList(vault, isWide: isWide);

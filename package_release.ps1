@@ -34,11 +34,15 @@ if ($BuildFirst) {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
-$apkPath = 'build\app\outputs\flutter-apk\privault.apk'
+$versionedApkName = "Privault_v$version.apk"
+$apkPath = "build\app\outputs\flutter-apk\$versionedApkName"
+if (-not (Test-Path $apkPath)) {
+    $apkPath = 'build\app\outputs\flutter-apk\app-release.apk'
+}
 $winReleaseDir = 'build\windows\x64\runner\Release'
 
 if (-not (Test-Path $apkPath)) {
-    throw "Missing $apkPath. Run 'flutter build apk --release' first (or pass -BuildFirst)."
+    throw "Missing release APK. Run 'flutter build apk --release' first (or pass -BuildFirst)."
 }
 if (-not (Test-Path "$winReleaseDir\privault.exe")) {
     throw "Missing $winReleaseDir\privault.exe. Run 'flutter build windows --release' first (or pass -BuildFirst)."
@@ -52,8 +56,8 @@ New-Item -ItemType Directory -Force -Path $releasesDir | Out-Null
 if (Test-Path $stagingDir) { Remove-Item $stagingDir -Recurse -Force }
 New-Item -ItemType Directory -Force -Path (Join-Path $stagingDir 'Privault_Windows') | Out-Null
 
-# Stage Privault.apk and Privault_Windows\*
-Copy-Item -Path $apkPath -Destination (Join-Path $stagingDir 'Privault.apk') -Force
+# Stage Privault_v<version>.apk and Privault_Windows\*
+Copy-Item -Path $apkPath -Destination (Join-Path $stagingDir $versionedApkName) -Force
 Copy-Item -Path "$winReleaseDir\*" -Destination (Join-Path $stagingDir 'Privault_Windows') -Recurse -Force
 
 if (Test-Path $zipPath) { Remove-Item $zipPath -Force }

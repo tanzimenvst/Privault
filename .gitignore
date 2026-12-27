@@ -1,6 +1,9 @@
 # Local release zips (uploaded to GitHub Releases instead of Git history)
 releases/
 
+# Local private folder (signing keystore & personal update notes - NEVER commit!)
+local_private/
+
 # Secrets & Vault Data (NEVER commit!)
 *.privault
 *.privault.bak

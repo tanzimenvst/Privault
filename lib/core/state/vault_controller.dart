@@ -37,6 +37,7 @@ class VaultController extends ChangeNotifier {
 
   VaultData? _vault;
   String? _activePassphrase;
+  LanAuthKeys? _activeLanKeys;
   Timer? _inactivityTimer;
   Timer? _clipboardClearTimer;
   bool _suspendBackgroundLock = false;
@@ -96,9 +97,8 @@ class VaultController extends ChangeNotifier {
     }
   }
 
-  String get lanPairingFingerprint => _activePassphrase == null
-      ? 'Locked'
-      : VaultCrypto.deriveSyncFingerprint(_activePassphrase!);
+  String get lanPairingFingerprint =>
+      _activeLanKeys?.fingerprint ?? 'Locked';
 
   Future<void> initialize() async {
     _deviceId = await secureStorage.getOrCreateDeviceId();
@@ -194,8 +194,10 @@ class VaultController extends ChangeNotifier {
   }
 
   Future<void> _enterUnlockedSession(VaultData vault, String passphrase) async {
+    final lanKeys = await VaultCrypto.deriveLanAuthKeys(passphrase);
     _vault = vault;
     _activePassphrase = passphrase;
+    _activeLanKeys = lanKeys;
     _isUnlocked = true;
     notifyListeners();
 
@@ -203,6 +205,7 @@ class VaultController extends ChangeNotifier {
 
     await syncCoordinator.startSession(
       passphrase: passphrase,
+      lanKeys: lanKeys,
       vaultProvider: () => _vault!,
       applyMergedVault: (merged) async {
         _vault = merged;
@@ -229,6 +232,7 @@ class VaultController extends ChangeNotifier {
     externalBackup.stopMonitoring();
     _vault = null;
     _activePassphrase = null;
+    _activeLanKeys = null;
     _isUnlocked = false;
     notifyListeners();
   }

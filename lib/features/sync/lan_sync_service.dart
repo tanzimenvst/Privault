@@ -50,6 +50,7 @@ class LanSyncService {
   RawDatagramSocket? _udpSocket;
   String? _deviceId;
   String? _passphrase;
+  LanAuthKeys? _lanKeys;
   VaultData Function()? _vaultProvider;
   DateTime? Function()? _lastSyncedProvider;
   Future<void> Function(VaultMergeResult result)? _onIncomingMerged;
@@ -59,6 +60,7 @@ class LanSyncService {
   Future<void> startListener({
     required String deviceId,
     required String passphrase,
+    required LanAuthKeys lanKeys,
     required VaultData Function() vaultProvider,
     required DateTime? Function() lastSyncedProvider,
     required Future<void> Function(VaultMergeResult result) onIncomingMerged,
@@ -66,6 +68,7 @@ class LanSyncService {
     await stopListener();
     _deviceId = deviceId;
     _passphrase = passphrase;
+    _lanKeys = lanKeys;
     _vaultProvider = vaultProvider;
     _lastSyncedProvider = lastSyncedProvider;
     _onIncomingMerged = onIncomingMerged;
@@ -102,12 +105,16 @@ class LanSyncService {
     _tcpServer = null;
     _udpSocket = null;
     _passphrase = null;
+    _lanKeys = null;
   }
 
   void _handleUdpPacket(RawSocketEvent event) {
     if (event != RawSocketEvent.read) return;
     final dg = _udpSocket?.receive();
-    if (dg == null || _passphrase == null || _deviceId == null || _tcpServer == null) {
+    if (dg == null ||
+        _lanKeys == null ||
+        _deviceId == null ||
+        _tcpServer == null) {
       return;
     }
     try {
@@ -115,7 +122,7 @@ class LanSyncService {
       if (msg['type'] != 'PVLT_DISCOVER') return;
       final remoteId = msg['deviceId'] as String?;
       final remoteFp = msg['fingerprint'] as String?;
-      final myFp = VaultCrypto.deriveSyncFingerprint(_passphrase!);
+      final myFp = _lanKeys!.fingerprint;
       if (remoteId == null || remoteId == _deviceId || remoteFp != myFp) {
         return;
       }
@@ -133,10 +140,15 @@ class LanSyncService {
 
   Future<void> _handleIncomingTcp(Socket socket) async {
     final pass = _passphrase;
+    final lanKeys = _lanKeys;
     final getVault = _vaultProvider;
     final getLastSync = _lastSyncedProvider;
     final onMerged = _onIncomingMerged;
-    if (pass == null || getVault == null || getLastSync == null || onMerged == null) {
+    if (pass == null ||
+        lanKeys == null ||
+        getVault == null ||
+        getLastSync == null ||
+        onMerged == null) {
       socket.destroy();
       return;
     }
@@ -154,14 +166,15 @@ class LanSyncService {
       final clientMac = authMsg['mac'] as String? ?? '';
       final clientChallenge = authMsg['clientChallenge'] as String? ?? '';
       final expectedClientMac =
-          VaultCrypto.computeLanChallengeMac(pass, serverChallenge);
+          VaultCrypto.computeLanChallengeMac(lanKeys.authKey, serverChallenge);
       if (clientMac != expectedClientMac || clientChallenge.length < 16) {
         socket.destroy();
         return;
       }
 
       // 3. Send server proof
-      final serverMac = VaultCrypto.computeLanChallengeMac(pass, clientChallenge);
+      final serverMac =
+          VaultCrypto.computeLanChallengeMac(lanKeys.authKey, clientChallenge);
       _writeFrame(socket, utf8.encode(jsonEncode({'mac': serverMac, 'ok': true})));
       await socket.flush();
 
@@ -206,7 +219,7 @@ class LanSyncService {
   /// Scans local Wi-Fi for a paired Privault device (~2.5s timeout).
   Future<LanPeerInfo?> discoverPeer({
     required String deviceId,
-    required String passphrase,
+    required LanAuthKeys lanKeys,
     Duration timeout = const Duration(milliseconds: 2500),
   }) async {
     RawDatagramSocket? probe;
@@ -215,7 +228,7 @@ class LanSyncService {
       probe.broadcastEnabled = true;
 
       final completer = Completer<LanPeerInfo?>();
-      final myFp = VaultCrypto.deriveSyncFingerprint(passphrase);
+      final myFp = lanKeys.fingerprint;
       final payload = utf8.encode(jsonEncode({
         'type': 'PVLT_DISCOVER',
         'deviceId': deviceId,
@@ -277,13 +290,14 @@ class LanSyncService {
   Future<LanSyncResult> discoverAndSync({
     required String deviceId,
     required String passphrase,
+    required LanAuthKeys lanKeys,
     required VaultData localVault,
     DateTime? lastSyncedAt,
     Duration discoveryTimeout = const Duration(milliseconds: 2500),
   }) async {
     final peer = await discoverPeer(
       deviceId: deviceId,
-      passphrase: passphrase,
+      lanKeys: lanKeys,
       timeout: discoveryTimeout,
     );
     if (peer == null) {
@@ -292,6 +306,7 @@ class LanSyncService {
     return syncWithPeer(
       peer: peer,
       passphrase: passphrase,
+      lanKeys: lanKeys,
       localVault: localVault,
       lastSyncedAt: lastSyncedAt,
     );
@@ -301,6 +316,7 @@ class LanSyncService {
   Future<LanSyncResult> syncWithPeer({
     required LanPeerInfo peer,
     required String passphrase,
+    required LanAuthKeys lanKeys,
     required VaultData localVault,
     DateTime? lastSyncedAt,
   }) async {
@@ -329,7 +345,7 @@ class LanSyncService {
       // 2. Send client auth MAC + client challenge
       final clientChallenge = _bytesToHex(VaultCrypto.randomBytes(24));
       final clientMac =
-          VaultCrypto.computeLanChallengeMac(passphrase, serverChallenge);
+          VaultCrypto.computeLanChallengeMac(lanKeys.authKey, serverChallenge);
       _writeFrame(
         socket,
         utf8.encode(jsonEncode({
@@ -344,7 +360,7 @@ class LanSyncService {
           await reader.readFrame(timeout: const Duration(seconds: 6));
       final proofMsg = jsonDecode(utf8.decode(proofRaw)) as Map<String, dynamic>;
       final expectedServerMac =
-          VaultCrypto.computeLanChallengeMac(passphrase, clientChallenge);
+          VaultCrypto.computeLanChallengeMac(lanKeys.authKey, clientChallenge);
       if (proofMsg['mac'] != expectedServerMac || proofMsg['ok'] != true) {
         return const LanSyncResult(
           peerFound: true,

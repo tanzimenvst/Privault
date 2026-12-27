@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/crypto/totp_engine.dart';
 import '../../core/crypto/vault_crypto.dart';
 import '../../core/models/vault_models.dart';
 import '../../core/state/vault_controller.dart';
 import '../../core/theme/app_theme.dart';
+import '../totp/totp_setup_dialog.dart';
 
 const _uuid = Uuid();
 
@@ -122,6 +124,47 @@ class _CredentialEditorScreenState extends State<CredentialEditorScreen> {
         isSecret: false,
         type: CredentialFieldType.text,
       ));
+    });
+  }
+
+  Future<void> _addTotpField() async {
+    final result = await showTotpSetupDialog(
+      context,
+      controller: widget.controller,
+      initialLabel: _titleCtrl.text.trim().isNotEmpty
+          ? '${_titleCtrl.text.trim()} 2FA'
+          : '2FA Authenticator',
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      if (_titleCtrl.text.trim().isEmpty && result.config.issuer.isNotEmpty) {
+        _titleCtrl.text = result.config.issuer;
+      }
+      _fields.add(_EditableField(
+        id: _uuid.v4(),
+        label: result.label,
+        value: result.config.toOtpAuthUri(),
+        isSecret: true,
+        type: CredentialFieldType.totp,
+      ));
+    });
+  }
+
+  Future<void> _editTotpField(_EditableField target) async {
+    final result = await showTotpSetupDialog(
+      context,
+      controller: widget.controller,
+      initialLabel: target.labelCtrl.text.trim().isEmpty
+          ? '2FA Authenticator'
+          : target.labelCtrl.text.trim(),
+      initialRawValue: target.valueCtrl.text,
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      target.labelCtrl.text = result.label;
+      target.valueCtrl.text = result.config.toOtpAuthUri();
+      target.isSecret = true;
+      target.type = CredentialFieldType.totp;
     });
   }
 
@@ -434,27 +477,37 @@ class _CredentialEditorScreenState extends State<CredentialEditorScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Text(
-                        'Credential Fields',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                  Expanded(
+                    child: Text(
+                      'Credential Fields',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
                       ),
-                      const SizedBox(width: 8),
-                      Text(
-                        '(drag ⋮⋮ to reorder)',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          visualDensity: VisualDensity.compact,
                         ),
+                        onPressed: _addTotpField,
+                        icon: const Icon(Icons.qr_code_2_rounded, size: 18),
+                        label: const Text('Add 2FA'),
+                      ),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        onPressed: _addCustomField,
+                        icon: const Icon(Icons.add_rounded, size: 18),
+                        label: const Text('Add Field'),
                       ),
                     ],
-                  ),
-                  TextButton.icon(
-                    onPressed: _addCustomField,
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text('Add Field'),
                   ),
                 ],
               ),
@@ -522,32 +575,83 @@ class _CredentialEditorScreenState extends State<CredentialEditorScreen> {
                               ],
                             ),
                             const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextField(
-                                    controller: field.valueCtrl,
-                                    maxLines: field.type ==
-                                            CredentialFieldType.multiline
-                                        ? 3
-                                        : 1,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Value',
-                                      isDense: true,
+                            if (field.type == CredentialFieldType.totp) ...[
+                              Builder(
+                                builder: (context) {
+                                  final cfg =
+                                      TotpConfig.tryParse(field.valueCtrl.text);
+                                  return Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 10,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: theme
+                                          .colorScheme.surfaceContainerHighest
+                                          .withValues(alpha: 0.55),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.phonelink_lock_rounded,
+                                          size: 20,
+                                          color: AppTheme.emeraldOk,
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Text(
+                                            cfg != null
+                                                ? 'TOTP Ready · ${cfg.algorithm.label} · ${cfg.digits} digits · ${cfg.period}s'
+                                                : 'Invalid 2FA key — tap Configure',
+                                            style: const TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ),
+                                        OutlinedButton.icon(
+                                          onPressed: () => _editTotpField(field),
+                                          icon: const Icon(
+                                            Icons.qr_code_scanner_rounded,
+                                            size: 16,
+                                          ),
+                                          label: const Text('Configure'),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
+                            ] else
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: TextField(
+                                      controller: field.valueCtrl,
+                                      maxLines: field.type ==
+                                              CredentialFieldType.multiline
+                                          ? 3
+                                          : 1,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Value',
+                                        isDense: true,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                if (field.isSecret ||
-                                    field.type == CredentialFieldType.password)
-                                  IconButton(
-                                    tooltip: 'Generate strong password',
-                                    icon:
-                                        const Icon(Icons.auto_awesome_rounded),
-                                    onPressed: () =>
-                                        _openPasswordGenerator(field),
-                                  ),
-                              ],
-                            ),
+                                  if (field.isSecret ||
+                                      field.type ==
+                                          CredentialFieldType.password)
+                                    IconButton(
+                                      tooltip: 'Generate strong password',
+                                      icon: const Icon(
+                                        Icons.auto_awesome_rounded,
+                                      ),
+                                      onPressed: () =>
+                                          _openPasswordGenerator(field),
+                                    ),
+                                ],
+                              ),
                           ],
                         ),
                       ),

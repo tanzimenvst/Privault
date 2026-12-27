@@ -8,6 +8,7 @@ enum CredentialFieldType {
   email,
   number,
   multiline,
+  totp,
 }
 
 class VaultCategory {

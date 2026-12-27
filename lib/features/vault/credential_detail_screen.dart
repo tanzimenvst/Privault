@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../core/models/vault_models.dart';
 import '../../core/state/vault_controller.dart';
 import '../../core/theme/app_theme.dart';
+import '../totp/totp_code_tile.dart';
 import 'credential_editor_screen.dart';
 
 class CredentialDetailScreen extends StatefulWidget {
@@ -448,6 +449,26 @@ class _CredentialDetailScreenState extends State<CredentialDetailScreen> {
   }
 
   Widget _buildFieldTile(CredentialField field, ThemeData theme) {
+    if (field.type == CredentialFieldType.totp && field.value.trim().isNotEmpty) {
+      return TotpCodeTile(
+        label: field.label,
+        rawSecretOrUri: field.value,
+        onCopyCode: (code) async {
+          await widget.controller.copySecretToClipboard(code);
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).clearSnackBars();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                '${field.label} code copied · Clipboard auto-clears in 30s',
+              ),
+              duration: const Duration(seconds: 3),
+            ),
+          );
+        },
+      );
+    }
+
     final isRevealed = !field.isSecret || _revealedFieldIds.contains(field.id);
     final displayValue = field.value.isEmpty
         ? '—'
